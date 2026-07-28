@@ -1,0 +1,485 @@
+{
+  "appTitle": "Sketchfy Atlas",
+  "brandTagline": "Sketchfy Atlas, draw and guess together.",
+  "loading": "Loading...",
+  "loadingDots": "Loading...",
+  "login": "Login",
+  "signup": "Sign Up",
+  "forgotPassword": "Forgot Password",
+  "updatePassword": "Update Password",
+  "start": "Start",
+  "profile": "Profile",
+  "lobby": "Lobby",
+  "publicRoom": "Public Room",
+  "privateRoom": "Private Room",
+  "globalRoom": "Global Room",
+  "createRoom": "Create Room",
+  "joinRoom": "Join Room",
+  "startGame": "Start Game",
+  "ready": "Ready",
+  "notReady": "Not Ready",
+  "rooms": "Rooms",
+  "name": "Name",
+  "password": "Password",
+  "roomName": "Room Name",
+  "roomCode": "Room Code",
+  "roomCodePlaceholder": "Enter room code",
+  "code": "Code",
+  "visibility": "Visibility",
+  "language": "Language",
+  "exit": "Exit",
+  "languageKo": "Korean",
+  "languageEn": "English",
+  "languageGlobal": "Global",
+  "languageSelectorLabel": "Language",
+  "languageJapanese": "Japanese",
+  "languageChinese": "Chinese",
+  "languageSpanish": "Spanish",
+  "languageFrench": "French",
+  "languageGerman": "German",
+  "region": "Region",
+  "regionAsia": "Asia",
+  "regionAmerica": "America",
+  "regionEurope": "Europe",
+  "regionGlobal": "Global",
+  "quickMatch": "Quick Match",
+  "quickMatchOn": "Enabled",
+  "quickMatchOff": "Disabled",
+  "email": "Email",
+  "nickname": "Nickname",
+  "confirmPassword": "Confirm Password",
+  "agreeTerms": "I agree to the terms.",
+  "emailPlaceholder": "name@example.com",
+  "nicknamePlaceholder": "Nickname (2–20 characters)",
+  "passwordPlaceholder": "Password",
+  "timer": "Timer",
+  "score": "Score",
+  "chat": "Chat",
+  "chatInputPlaceholder": "Enter your guess",
+  "correct": "Correct!",
+  "timeOver": "Time Over",
+  "nextRound": "Next Round",
+  "finalResult": "Final Result",
+  "logout": "Sign out",
+  "leave": "Leave Room",
+  "guess": "Guess",
+  "send": "Send",
+  "create": "Create",
+  "open": "Open",
+  "cancel": "Cancel",
+  "refresh": "Refresh",
+  "search": "Search",
+  "copy": "Copy",
+  "copyDone": "Copied",
+  "saving": "Saving...",
+  "save": "Save",
+  "delete": "Delete",
+  "close": "Close",
+  "clearCanvas": "Clear Canvas",
+  "brush": "Pen",
+  "pen": "Pen",
+  "brushTool": "Brush",
+  "eraser": "Eraser",
+  "undo": "Undo",
+  "clear": "Clear",
+  "size": "Size",
+  "on": "On",
+  "off": "Off",
+  "showPassword": "Show",
+  "hidePassword": "Hide",
+  "guessCorrect": "Correct!",
+  "correctGuess": "Correct!",
+  "notCorrect": "Not correct.",
+  "wordHint": "Word Length",
+  "gameStart": "Start Game",
+  "waitPlayerMinimum": "Minimum 2 players required to start.",
+  "onlinePlayers": "Online Players",
+  "playersByLanguage": "Players by Language",
+  "playersByLanguageLabel": "Players by Language",
+  "playersByRegion": "Players by Region",
+  "playersByRegionLabel": "Players by Region",
+  "globalRooms": "Global Rooms",
+  "globalRoomsLabel": "Global Rooms",
+  "leaderboard": "Leaderboard",
+  "countryCode": "Country",
+  "preferredLanguage": "Preferred Language",
+  "timeZone": "Time Zone",
+  "avatar": "Avatar",
+  "status": "Status",
+  "drawer": "Drawer",
+  "currentRound": "Current Round",
+  "round": "Round",
+  "category": "Category",
+  "rounds": "Rounds",
+  "roundSeconds": "Round Seconds",
+  "maxPlayers": "Max Players",
+  "hint": "Hint",
+  "gameRules": "How to Play",
+  "howToPlay": "Real-time multiplayer sketch quiz.",
+  "startDrawing": "Start Drawing",
+  "home": "Home",
+  "notFound": "The requested page was not found.",
+  "serverError": "Server response error.",
+  "noRooms": "No rooms available now.",
+  "loadingRooms": "Loading room list.",
+  "enterSuccess": "Entering room.",
+  "createRoomTitle": "Create New Room",
+  "joinRoomTitle": "Join by Code",
+  "joinViaCode": "Join via Code",
+  "gameStatus": "Game Status",
+  "participants": "Participants",
+  "resultTitle": "Final Result",
+  "resultDesc": "The game has ended. You can play again or return to lobby.",
+  "backToLobby": "Back to Lobby",
+  "next": "Next",
+  "callbackTitle": "Login Processing",
+  "callbackReadyTitle": "Authentication Processing",
+  "callbackErrorTitle": "Authentication failed",
+  "callbackReady": "Login complete.",
+  "forgotInfo": "A reset link has been sent.",
+  "passwordMismatch": "Passwords do not match.",
+  "requiredNickname": "Nickname must be 2 to 20 characters.",
+  "requiredAgreement": "Please agree to terms.",
+  "roomNotFound": "Room not found.",
+  "drawWord": "Word to Draw",
+  "drawWordHint": "Word hint",
+  "wordForMe": "Drawer word",
+  "waitingWord": "Word is hidden.",
+  "wordMasked": "_____",
+  "maskDots": "???",
+  "lettersMasked": "3 letters",
+  "temporaryGuest": "Guest nickname",
+  "enterAsGuest": "Enter as guest",
+  "guestMode": "Continue as guest",
+  "guestPreview": "Guest preview",
+  "guestWarning": "Guest session is temporary. Scoring and save actions are limited.",
+  "available": "Ready",
+  "modeUnavailable": "This mode is coming soon.",
+  "host": "Host",
+  "guessingCompleted": "Already solved.",
+  "statusCorrect": "Correct",
+  "statusWaiting": "Waiting",
+  "gameInProgress": "In progress",
+  "roomCategoryLife": "Daily",
+  "global": "Global",
+  "errorAuth": "Email or password is incorrect.",
+  "errorDuplicateEmail": "This email is already registered.",
+  "errorRateLimit": "Too many requests for this email. Please wait a moment and try again.",
+  "errorWeakPassword": "Password is too weak.",
+  "errorEmailConfirm": "Email verification is required.",
+  "errorDuplicate": "Duplicate value.",
+  "errorUnknown": "Unknown error occurred.",
+  "brushSize": "Brush size",
+  "classicMode": "Classic",
+  "speedMode": "Speed",
+  "teamMode": "Team",
+  "relayMode": "Relay",
+  "limitedDrawMode": "Limited Draw",
+  "reverseCanvasMode": "Reverse Canvas",
+  "phraseMode": "Phrase",
+  "cooperativeMode": "Co-op",
+  "dailyChallengeMode": "Daily Challenge",
+  "koreanLearningMode": "Learn Korean",
+  "koreanChallengeMode": "Korean Challenge",
+  "gameMode": "Mode",
+  "modeClassic": "Classic Mode",
+  "modeSpeed": "Speed Mode",
+  "modeTeam": "Team Mode",
+  "modeRelay": "Relay Mode",
+  "modeLimitedDraw": "Limited Draw Mode",
+  "modeReverseCanvas": "Reverse Canvas Mode",
+  "modePhrase": "Phrase Mode",
+  "modeCooperative": "Co-op Mode",
+  "modeDailyChallenge": "Daily Challenge Mode",
+  "learningLevel": "Learning Level",
+  "beginner": "Beginner",
+  "elementary": "Elementary",
+  "intermediate": "Intermediate",
+  "advanced": "Advanced",
+  "hintMode": "Hint Mode",
+  "progressive": "Progressive",
+  "immediate": "Immediate",
+  "allowTranslationAnswer": "Allow translation answer",
+  "syllableCount": "Syllable Count",
+  "initialConsonants": "Initial Consonants",
+  "romanization": "Romanization",
+  "definitionHint": "Definition Hint",
+  "partOfSpeech": "Part of Speech",
+  "definition": "Definition",
+  "example": "Example",
+  "learningSummary": "Learning Card",
+  "quickCreate": "Quick Start",
+  "saveToVocabulary": "Save to Vocabulary",
+  "simpleDrawAndGuess": "Quick classic drawing and guessing",
+  "speedModeHint": "Fast rounds and scoring chain",
+  "teamModeHint": "Use team strategy to win",
+  "relayModeHint": "Multiple drawers for one chain",
+  "limitedDrawModeHint": "Stroke count and tool limits",
+  "reverseCanvasModeHint": "Flip / mirror drawing area",
+  "phraseModeHint": "Draw and guess short phrases",
+  "koreanLearningModeHint": "Learn core Korean nouns and expressions",
+  "koreanChallengeModeHint": "Korean clue + challenge style",
+  "cooperativeModeHint": "Team target score over rounds",
+  "dailyChallengeModeHint": "One official challenge per day",
+  "learningRooms": "Korean Learning Rooms",
+  "learningCards": "Learning Cards",
+  "easy": "Easy",
+  "hard": "Hard",
+  "syllableHint": "Syllable hint",
+  "vocabulary": "Vocabulary",
+  "nativeLanguage": "Native Language",
+  "learningLanguage": "Learning Language",
+  "koreanLevel": "Korean Level",
+  "dailyLearningGoal": "Daily Goal",
+  "showRomanization": "Show Romanization",
+  "showEnglishTranslation": "Show English",
+  "currentLearning": "Current Learning",
+  "lastReview": "Last Review",
+  "loginRequiredForRoomAction": "Please log in to continue.",
+  "profileRequired": "Please complete your profile first.",
+  "roomCreatePermissionDenied": "Your account cannot create this room.",
+  "invalidRoomName": "Please check the room name.",
+  "activeRoomExists": "You already have an active room.",
+  "roomListLoadError": "Unable to load room list.",
+  "publicRoomListAuthRequired": "Please log in to view room list.",
+  "publicRoomListMissing": "Room listing source is not available yet. Please retry.",
+  "publicRoomListPermission": "You do not have permission to view room list.",
+  "roomCodeInvalid": "Please check the room code.",
+  "networkErrorTryAgain": "Network error. Please try again.",
+  "roomCreateFailed": "Room creation failed.",
+  "showUpcomingModes": "Show upcoming modes",
+  "hideUpcomingModes": "Hide upcoming modes",
+  "guestLobbyHint": "You can browse as a guest. Log in for create/join and gameplay actions.",
+  "guestExit": "Exit guest mode",
+  "memberReady": "Ready",
+  "playWithFriends": "Sketch with friends in real time",
+  "lobbyHeroPoint": "Fast rounds and bold guesses",
+  "lobbyHeroSpeed": "Speed rounds and quick scoring",
+  "lobbyReadyHint": "Login to start a game instantly. Guests can check mode cards and room list only.",
+  "lobbyStatus": "Lobby status",
+  "quickStart": "Quick Start",
+  "waitingForHostStart": "Waiting for the host to start the game.",
+  "publicRoomListMismatch": "Room list response format is unavailable. Please contact support.",
+  "themeDark": "Dark mode",
+  "themeLight": "Light mode",
+  "callbackEnvironmentLocal": "Local callback mode",
+  "callbackEnvironmentOci": "Server callback complete",
+  "callbackOciDoneHint": "This verification was completed on the OCI environment and requires login.",
+  "callbackLocalDoneHint": "This verification completed in local mode.",
+  "callbackCompleteTitle": "Authentication Completed",
+  "callbackCompleteBody": "Authentication is now complete.",
+  "callbackSignupReady": "Email verified. Please log in to enter the game.",
+  "callbackSignupComplete": "Sign-up verification completed. You can now log in.",
+  "callbackRecoveryComplete": "Password reset verification completed.",
+  "callbackMissingCode": "Missing authentication code in callback URL.",
+  "callbackProcessing": "Processing verification... Please wait a moment.",
+  "goLogin": "Go to Login",
+  "goLobby": "Go to Lobby",
+  "goUpdatePassword": "Set New Password",
+  "all": "All",
+  "gamesPlayed": "Games Played",
+  "wins": "Wins",
+  "winRate": "Win Rate",
+  "dailyGoal": "Daily Goal",
+  "learningMode": "Learning Mode",
+  "learning": "Learning",
+  "readyToPlay": "Ready to Play",
+  "landingPill": "Sketchfy Atlas",
+  "landingHeroTitle": "Draw. Guess. Learn.",
+  "landingHeroSubtitle": "Play in real time, together",
+  "landingHeroDescription": "Host a room, draw clues, guess together, and expand your Korean vocabulary while playing.",
+  "landingModesTitle": "Game Modes",
+  "landingModesDescription": "Choose a mode and jump into a room instantly.",
+  "landingFeatureSection": "Game Features",
+  "landingPreviewLive": "Live Room",
+  "landingPreviewLiveText": "Watch a room in action and practice fast guessing.",
+  "landingPreviewCanvas": "Interactive Canvas",
+  "landingPreviewCanvasText": "Draw strokes with brush/eraser and clear/undo tools.",
+  "landingPreviewLearning": "Learning Play",
+  "landingPreviewLearningText": "Learn new words and phrases while scoring points.",
+  "lobbyModeClassic": "Classic",
+  "playMode": "Play Mode",
+  "mode": "Mode",
+  "duration": "Duration",
+  "seconds": "sec",
+  "join": "Join",
+  "view": "View",
+  "watch": "Watch",
+  "roomFull": "Room Full",
+  "roomStatusClosed": "Closed",
+  "noRoomsDesc": "No room is currently available. Create one now and start playing!",
+  "totalScore": "Total Score",
+  "winner": "Winner",
+  "resultHighlight": "Game Highlights",
+  "bestDrawer": "Best Drawer",
+  "players": "Players",
+  "settings": "Settings",
+  "noHint": "No Hint",
+  "drawingMode": "Drawer is drawing",
+  "korean": "Korean",
+  "lobbyGuestHint": "Try without account to explore.",
+  "lobbyGuestJoinHint": "Sign up to create rooms and join private games.",
+  "minimal": "Minimal",
+  "minimumPlayersToStart": "At least 2 players are required",
+  "notAllPlayersReady": "All players must be ready",
+  "onlyHostCanStart": "Only host can start",
+  "options": "Options",
+  "passwordLengthHint": "Password must be 4~16 chars",
+  "retry": "Retry",
+  "welcomeToLobby": "Welcome to Lobby",
+  "empty": "Open slot",
+  "you": "You",
+  "draw": "Draw",
+  "gameComplete": "Game Complete",
+  "resultSubtitle": "Look back on the drawings and scores you made together.",
+  "recordUnavailable": "No record",
+  "allRankings": "Final Ranking",
+  "gameSummary": "Game Summary",
+  "playAgain": "Play Again Together",
+  "profileSlogan": "Draw, guess, and learn with the world.",
+  "learningProgress": "Learning Progress",
+  "achievement": "Achievements",
+  "recentAchievements": "Recent Achievements",
+  "noAchievements": "No achievements unlocked yet.",
+  "profileSettings": "Game and Learning Settings",
+  "hello": "Hello",
+  "player": "Player",
+  "activeParticipants": "Active players",
+  "profileCompletionTitle": "Complete your profile",
+  "profileCompletionHint": "Complete your profile to create rooms and join games.",
+  "completeProfile": "Complete profile",
+  "recommendedMode": "Recommended mode",
+  "quickStartDescription": "Join an open global game or create a room for your friends.",
+  "expectedWaitShort": "Expected wait under 1 min",
+  "chooseMode": "What will you play?",
+  "people": " players",
+  "playNow": "Play",
+  "loginToPlay": "Log in to play",
+  "comingSoon": "Coming soon",
+  "findYourRoom": "Find a room to draw together",
+  "roundUnit": " rounds",
+  "language_global": "Global",
+  "language_ko": "Korean",
+  "language_en": "English",
+  "category_daily": "Daily",
+  "category_all": "All",
+  "category_animals": "Animals",
+  "category_food": "Food",
+  "roomBrowser": "Room browser"
+, "avatarSeed": "Choose a character"
+  , "browseAsVisitor": "Browse as visitor"
+  , "cancelReady": "Cancel ready"
+  , "chatPlaceholder": "Type a message"
+  , "classicOnlyNotice": "Only Classic mode is available during recovery."
+  , "color": "Color"
+  , "correctGuesses": "Correct guesses"
+  , "drawerCannotGuess": "The drawer cannot submit a guess."
+  , "duplicateNickname": "That nickname is already in use."
+  , "emptyGuess": "Enter a guess."
+  , "emptySlot": "Empty slot"
+  , "guessPlaceholder": "Type a guess or message"
+  , "guessWord": "What is the drawing?"
+  , "hostOnly": "Only the host can do that."
+  , "invalidNickname": "Nickname must be 2–20 characters."
+  , "invalidPassword": "The password is incorrect."
+  , "joinByCode": "Join by code"
+  , "minimumTwoPlayers": "At least two players are required."
+  , "navigation": "Main navigation"
+  , "noPublicRooms": "There are no rooms available right now."
+  , "notRoomMember": "You are not a member of this room."
+  , "notSelected": "Not selected"
+  , "online": "online"
+  , "passwordOptional": "Password (optional)"
+  , "playersNotReady": "Every participant must be ready."
+  , "playing": "Playing"
+  , "profileIncomplete": "Profile incomplete"
+  , "profilePermissionError": "You do not have permission to save this profile."
+  , "profileRequiredHint": "Save a nickname and preferred language before joining a game."
+  , "profileSaveFailed": "Could not save the profile."
+  , "publicRooms": "Public rooms"
+  , "rank": "Rank"
+  , "resultUnavailable": "The real game result is unavailable."
+  , "roomActionFailed": "Could not complete the room action."
+  , "roomNotWaiting": "You can only join a waiting room."
+  , "roundEnded": "This round has already ended."
+  , "roundTime": "Round time"
+  , "secondsShort": "s"
+  , "spectatingUnavailable": "No spectating"
+  , "startDisabledReason": "At least two players are required and every non-host player must be ready."
+  , "submitGuess": "Submit guess"
+  , "successfulDrawings": "Successful drawings"
+  , "system": "System"
+  , "unknown": "Unknown"
+  , "visitorLobby": "Browse public rooms"
+  , "visitorRestriction": "You can browse rooms, but creating or joining requires a completed signed-in profile."
+  , "waiting": "Waiting"
+  , "welcomePlayer": "Ready to play, {name}?"
+  , "signupConfirmationSent": "We sent a confirmation link. Complete your profile after confirming your email."
+  , "dark": "Dark"
+  , "light": "Light"
+  , "guest": "Guest"
+  , "Guest": "Guest"
+  , "challengeMode": "Challenge mode"
+  , "ko": "한국어"
+  , "en": "English"
+  , "ja": "日本語"
+  , "zh-CN": "简体中文"
+  , "es": "Español"
+  , "selected": "Selected"
+  , "optional": "Optional"
+  , "profileSaveDisabledReason": "Enter at least 2 characters for the nickname to save."
+  , "logoutLeaveConfirm": "Leave the current room and sign out?"
+  , "logoutFailed": "Sign-out failed. This device's local session was safely cleared."
+  , "invalidRoomNumbers": "Check the numeric room settings."
+  , "maxPlayersRange": "Maximum players must be between 2 and 8."
+  , "roundsRange": "Rounds must be between 1 and 20."
+  , "roundTimeRange": "Round time must be between 30 and 600 seconds."
+  , "soloPractice": "Solo Practice"
+  , "startSoloPractice": "Start Solo Practice"
+  , "soloPracticeDescription": "Private practice with no scores, wins, or game records saved."
+  , "practiceWord": "Practice word"
+  , "practiceReveal": "Reveal answer"
+  , "practiceNewWord": "New word"
+  , "practiceNoRecords": "This does not affect official scores or match records."
+  , "practiceAnswerPlaceholder": "Enter the answer in Korean"
+  , "practiceCorrect": "Correct!"
+  , "practiceIncorrect": "Not quite yet."
+  , "practiceLoadFailed": "Could not load a practice word."
+  , "tutorialTitle": "How to Play"
+  , "tutorialCreateRoom": "Create a room"
+  , "tutorialCreateRoomBody": "Choose public or private, maximum players, rounds, and time limit."
+  , "tutorialWord": "Check the word"
+  , "tutorialWordBody": "Only the drawer sees the answer. Everyone else sees its length and hints."
+  , "tutorialGuess": "Submit an answer"
+  , "tutorialGuessBody": "Chat and answer entry are distinct. Korean learning games accept Korean answers."
+  , "tutorialLearning": "Learning card"
+  , "tutorialLearningBody": "After a round, review the Korean word, meaning, pronunciation, example, and save it for review."
+  , "previous": "Previous"
+  , "tutorialStep": "Step {current} of {total}"
+  , "answerInKorean": "Enter the Korean answer or the displayed translation"
+  , "uiLanguage": "Interface language"
+  , "answerLanguage": "Answer language"
+  , "translationHint": "Meaning hint"
+  , "koreanSyllables": "Korean syllables"
+  , "localizedHint": "Hint in my language"
+  , "roundAnswer": "Round answer"
+  , "learningAnswerPolicy": "Use meaning and pronunciation hints, then answer in Korean or with the displayed translation."
+  , "challengeHintPolicy": "Use the limited initials and syllable hints, then answer in Korean or with the displayed translation."
+  , "missingConfig": "The server connection settings required to run the app are missing."
+  , "colorNames": "Black|White|Red|Orange|Yellow|Green|Teal|Blue|Indigo|Purple|Pink|Brown"
+  , "practiceBot": "Practice bot"
+  , "addPracticeBot": "Add practice bot"
+  , "removePracticeBot": "Remove bot"
+  , "botThinking": "The practice bot is looking at the drawing…"
+  , "botJoined": "The practice bot joined the room."
+  , "botLeft": "The practice bot left the room."
+  , "botCorrect": "The practice bot got the answer."
+  , "returnToLobby": "Return to lobby"
+  , "returnToActiveRoom": "Return to active room"
+  , "activeRoomResumeHint": "Your room is still active. You can continue from where you left off."
+  , "leaveRoomConfirmTitle": "Leave this room?"
+  , "leaveRoomConfirmBody": "You may not be able to rejoin an in-progress room after leaving. Use Return to lobby during a game."
+  , "teamMode2v2Hint": "Four players, two balanced teams. The first correct answer wins the round."
+  , "teamRed": "Red team"
+  , "teamBlue": "Blue team"
+}
