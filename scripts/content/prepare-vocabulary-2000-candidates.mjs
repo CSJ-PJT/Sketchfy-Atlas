@@ -10,13 +10,14 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const sourceUrl = "https://raw.githubusercontent.com/julienshim/combined_korean_vocabulary_list/master/results.tsv";
+const vocabularyLabel = process.env.SKETCHFY_VOCABULARY_LABEL ?? "2000";
 const desiredLiveCount = Number(process.env.SKETCHFY_LIVE_VOCABULARY_TARGET ?? 2000);
 const candidateMultiplier = Number(process.env.SKETCHFY_CANDIDATE_MULTIPLIER ?? 2);
-const outputPath = path.join(root, "artifacts", "vocabulary", "vocabulary-2000-candidate-manifest.json");
+const outputPath = path.join(root, "artifacts", "vocabulary", `vocabulary-${vocabularyLabel}-candidate-manifest.json`);
 const nounPartOfSpeech = String.fromCodePoint(47749, 49324);
 const hangulWord = /^[\uac00-\ud7a3]+(?:[ -][\uac00-\ud7a3]+)*$/u;
 
-if (!Number.isInteger(desiredLiveCount) || desiredLiveCount < 2000) throw new Error("LIVE_VOCABULARY_TARGET_INVALID");
+if (!/^[0-9]+$/u.test(vocabularyLabel) || !Number.isInteger(desiredLiveCount) || desiredLiveCount < 1) throw new Error("LIVE_VOCABULARY_TARGET_INVALID");
 if (!Number.isFinite(candidateMultiplier) || candidateMultiplier < 1.25 || candidateMultiplier > 3) throw new Error("CANDIDATE_MULTIPLIER_INVALID");
 
 function setting(raw, names) {

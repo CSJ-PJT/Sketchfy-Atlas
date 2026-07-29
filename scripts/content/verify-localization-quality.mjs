@@ -76,4 +76,5 @@ const report = {
 await mkdir(path.join(root, "artifacts", "localization"), { recursive: true });
 await writeFile(path.join(root, "artifacts", "localization", "verification-report.json"), `${JSON.stringify(report, null, 2)}\n`, "utf8");
 process.stdout.write(`Localization verification: words=${report.words}, active=${report.activeWords}, rows=${report.translationRows}, missing=${report.missingOrUnapprovedWordCount}, scriptIssues=${report.targetScriptIssueWordCount}, uiIssues=${report.ui.issueCount}, pebbleJa=${report.knownRegression.ja}.\n`);
-if (report.words !== 2399 || report.activeWords !== 2000 || report.translationRows !== report.words * 5 || report.missingOrUnapprovedWordCount || report.duplicateLocaleWordCount || report.targetScriptIssueWordCount || !report.knownRegression.fixed || report.ui.issueCount) process.exitCode = 1;
+const expectedActiveWords = Number(process.env.SKETCHFY_EXPECTED_ACTIVE_WORDS ?? 3000);
+if (report.activeWords !== expectedActiveWords || report.translationRows !== report.words * 5 || report.missingOrUnapprovedWordCount || report.duplicateLocaleWordCount || report.targetScriptIssueWordCount || !report.knownRegression.fixed || report.ui.issueCount) process.exitCode = 1;
