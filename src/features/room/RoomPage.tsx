@@ -660,7 +660,7 @@ export function RoomPage() {
     return (
       <section className="waiting-room" data-testid="waiting-room">
         <header className="room-hud">
-          <div className="room-title-block"><span className="status-pill">{t("waiting")}</span><h1>{room.name}</h1><button className="room-code" type="button" onClick={() => void copyRoomCode()}><span>{t("roomCode")}</span><strong>{room.code}</strong>{copied ? <Check size={16} /> : <Clipboard size={16} />}</button></div>
+          <div className="room-title-block"><span className="status-pill">{t("waiting")}</span><h1>{room.name}</h1><div className="room-title-actions"><button className="room-code" type="button" onClick={() => void copyRoomCode()}><span>{t("roomCode")}</span><strong>{room.code}</strong>{copied ? <Check size={16} /> : <Clipboard size={16} />}</button>{isHost ? <button className="room-settings-trigger" type="button" disabled={busy} onClick={() => setSettingsOpen(true)}><Settings2 size={17} /><span>{t("roomSettings")}</span></button> : null}</div></div>
           <div className="room-facts"><span><Users size={17} />{members.length}/{room.max_players}</span><span><Globe2 size={17} />{t("languageGlobal")}</span><span>{room.rounds_total} {t("rounds")}</span><span><Timer size={17} />{room.round_seconds}{t("secondsShort")}</span></div>
         </header>
         <div className="waiting-grid">
@@ -729,7 +729,7 @@ export function RoomPage() {
         {settingsOpen && isHost ? <RoomSettingsDialog busy={busy} currentMembers={members.length} onClose={() => setSettingsOpen(false)} onSave={saveRoomSettings} room={room} t={t} /> : null}
         <footer className="waiting-actions">
           <button className="btn btn-ghost" type="button" onClick={() => setLeaveConfirmOpen(true)}><DoorOpen size={17} />{t("leave")}</button>
-          {isHost ? <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => setSettingsOpen(true)}><Settings2 size={17} />{t("roomSettings")}</button> : null}
+          {isHost ? <button className="btn btn-ghost waiting-settings-button" type="button" disabled={busy} onClick={() => setSettingsOpen(true)} aria-label={t("roomSettings")} title={t("roomSettings")}><Settings2 size={18} /><span>{t("roomSettings")}</span></button> : null}
           {!isHost ? <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void act(() => setReady(room.id, !self?.is_ready))}><ShieldCheck size={17} />{self?.is_ready ? t("cancelReady") : t("ready")}</button> : null}
           {isHost ? <button className="btn btn-primary" type="button" disabled={busy || !canStart} title={!canStart ? t("startDisabledReason") : undefined} onClick={() => void act(() => startGame(room.id))}>{t("startGame")}</button> : null}
         </footer>
