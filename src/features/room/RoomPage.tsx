@@ -104,6 +104,7 @@ export function RoomPage() {
   const [localizedHint, setLocalizedHint] = useState<LocalizedHint | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [initialQuiz, setInitialQuiz] = useState<InitialQuizState | null>(null);
+  const [initialQuizLoadFailed, setInitialQuizLoadFailed] = useState(false);
   const [correctScore, setCorrectScore] = useState<{ roundId: string; userId: string; scoreDelta: number } | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [timeoutRevealCompleteRoundId, setTimeoutRevealCompleteRoundId] = useState<string | null>(null);
@@ -198,7 +199,9 @@ export function RoomPage() {
     setOnlineCount(nextMembers.length);
     setRound(roundResult.data ?? null);
     setMessages(messageResult.data ?? []);
-    setInitialQuiz(initialQuizResult.error ? null : initialQuizResult.data?.[0] ?? null);
+    const initialQuizFailed = Boolean(initialQuizResult.error);
+    setInitialQuizLoadFailed(nextRoom.game_mode === "initial_quiz" && nextRoom.status === "playing" && initialQuizFailed);
+    setInitialQuiz(initialQuizFailed ? null : initialQuizResult.data?.[0] ?? null);
     const profileResult = await getProfiles(nextMembers.map((member) => member.user_id));
     if (loadVersion !== loadVersionRef.current) return;
     if (!profileResult.error) {
@@ -760,7 +763,7 @@ export function RoomPage() {
           </aside>
           <main className="initial-quiz-game__board">
             <h1>{t("initialQuiz")}</h1>
-            {initialQuiz ? <InitialQuizPanel currentUserId={user?.id} onSubmit={submitInitialQuiz} quiz={initialQuiz} submitting={busy} t={t} /> : <p className="muted">{t("loading")}</p>}
+            {initialQuizLoadFailed ? <section className="initial-quiz-load-error" role="alert"><p>{t("roomActionFailed")}</p><div><button className="btn btn-primary" type="button" onClick={() => void load()}>{t("retry")}</button><button className="btn btn-ghost" type="button" onClick={() => setLeaveConfirmOpen(true)}>{t("leave")}</button></div></section> : initialQuiz ? <InitialQuizPanel currentUserId={user?.id} onSubmit={submitInitialQuiz} quiz={initialQuiz} submitting={busy} t={t} /> : <p className="muted">{t("loading")}</p>}
           </main>
           <ChatPanel
             answerDisabled
