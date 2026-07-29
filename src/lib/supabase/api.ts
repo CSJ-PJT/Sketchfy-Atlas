@@ -4,6 +4,7 @@ import type {
   DrawerWordContext,
   GameMode,
   HintMode,
+  InitialQuizState,
   LearningHint,
   LearningAttempt,
   LearningReviewWord,
@@ -307,6 +308,37 @@ export function finishRound(roomId: string) {
 
 export function finishGame(roomId: string) {
   return supabase.rpc("sketchfy_finish_game", { p_room_id: roomId }) as ApiResult<string>;
+}
+
+export function reopenRoom(roomId: string) {
+  return supabase.rpc("sketchfy_reopen_room", { p_room_id: roomId }) as ApiResult<string>;
+}
+
+export function updateRoomSettings(roomId: string, settings: { name: string; maxPlayers: number; roundsTotal: number; roundSeconds: number; category: string }) {
+  return supabase.rpc("sketchfy_update_room_settings", {
+    p_room_id: roomId,
+    p_name: settings.name,
+    p_max_players: settings.maxPlayers,
+    p_rounds_total: settings.roundsTotal,
+    p_round_seconds: settings.roundSeconds,
+    p_category: settings.category,
+  }) as ApiResult<null>;
+}
+
+export function getInitialQuizState(roomId: string) {
+  return supabase.rpc("sketchfy_get_initial_quiz", { p_room_id: roomId }) as ApiResult<InitialQuizState[]>;
+}
+
+export function startInitialQuiz(roomId: string) {
+  return supabase.rpc("sketchfy_start_initial_quiz", { p_room_id: roomId }) as ApiResult<string>;
+}
+
+export function submitInitialQuizAnswer(roomId: string, quizId: string, answer: string) {
+  return supabase.rpc("sketchfy_submit_initial_quiz_answer", {
+    p_room_id: roomId,
+    p_quiz_id: quizId,
+    p_answer: answer,
+  }) as ApiResult<Array<{ accepted: boolean; rank: number | null; score_delta: number; message: string }>>;
 }
 
 export function sendMessage(roomId: string, content: string) {

@@ -33,6 +33,24 @@ export type ChatMessage = {
   created_at: string;
 };
 
+export type InitialQuizAnswer = {
+  user_id: string;
+  nickname: string;
+  answer: string;
+  rank: number;
+  score_delta: number;
+  created_at: string;
+};
+
+export type InitialQuizState = {
+  id: string;
+  initials: string;
+  status: "active" | "finished";
+  ends_at: string;
+  participant_count: number;
+  answers: InitialQuizAnswer[];
+};
+
 export type RoomMember = {
   room_id: string;
   user_id: string;

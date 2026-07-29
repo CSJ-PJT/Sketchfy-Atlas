@@ -2,7 +2,7 @@ import { Award, BookOpen, CheckCircle2, Crown, Home, Medal, Paintbrush, Sparkles
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Avatar } from "../../components/game/Avatar";
-import { getCurrentRound, getGameResult, getLocalizedRoundSummary, getRoom, getTeamResult, type GameResultRow } from "../../lib/supabase/api";
+import { getCurrentRound, getGameResult, getLocalizedRoundSummary, getRoom, getTeamResult, reopenRoom, type GameResultRow } from "../../lib/supabase/api";
 import { useI18n } from "../../lib/i18n";
 import type { LocalizedRoundSummary } from "../../types/domain";
 
@@ -28,6 +28,7 @@ export function ResultPage() {
   const [learningSummary, setLearningSummary] = useState<LocalizedRoundSummary | null>(null);
   const [summaryStatus, setSummaryStatus] = useState<SummaryStatus>("idle");
   const [teamScores, setTeamScores] = useState<Array<{ team_key: "red" | "blue"; total_score: number; member_count: number }>>([]);
+  const [returningToRoom, setReturningToRoom] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -103,6 +104,18 @@ export function ResultPage() {
       updateResultTestState((state) => { state.mounted = false; });
     };
   }, [language, roomId, t]);
+
+  const returnToRoom = async () => {
+    setReturningToRoom(true);
+    setError("");
+    const result = await reopenRoom(roomId);
+    setReturningToRoom(false);
+    if (result.error) {
+      setError(t("returnToRoomFailed"));
+      return;
+    }
+    navigate(`/room/${roomId}`, { replace: true });
+  };
 
   const hasResult = resultStatus === "success" || resultStatus === "empty";
   const podium = [rows[1], rows[0], rows[2]].filter(Boolean);
@@ -183,12 +196,10 @@ export function ResultPage() {
             className="btn btn-primary"
             data-testid="result-return-lobby"
             type="button"
-            // Returning to the lobby is navigation, not a leave action.  Keep
-            // every participant attached to the finished room so its roster
-            // and full session transcript remain available to the group.
-            onClick={() => navigate("/lobby", { replace: true })}
+            onClick={() => void returnToRoom()}
+            disabled={returningToRoom}
           >
-            <Home size={17} />{t("goLobby")}
+            <Home size={17} />{t("returnToRoom")}
           </button>
         </div>
       </> : null}

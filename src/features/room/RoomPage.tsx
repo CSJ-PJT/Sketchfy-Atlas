@@ -1,4 +1,4 @@
-import { Bot, Check, Clipboard, Crown, DoorOpen, Globe2, Send, ShieldCheck, Timer, UserRoundPlus, Users, X } from "lucide-react";
+import { Bolt, Bot, Check, Clipboard, Crown, DoorOpen, Globe2, Send, Settings2, ShieldCheck, Timer, UserRoundPlus, Users, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Avatar } from "../../components/game/Avatar";
@@ -11,6 +11,7 @@ import {
   finishRound,
   getCurrentRound,
   getCurrentWord,
+  getInitialQuizState,
   getDrawerWordContext,
   getMessages,
   getLocalizedLearningHint,
@@ -23,11 +24,14 @@ import {
   sendMessage,
   setReady,
   startGame,
+  startInitialQuiz,
   startNextRound,
   submitGuess,
+  submitInitialQuizAnswer,
+  updateRoomSettings,
 } from "../../lib/supabase/api";
 import { supabase } from "../../lib/supabase/client";
-import type { ChatMessage, CreateGuessResult, DrawerWordContext, LocalizedLearningHint as LocalizedHint, PointerEventData, RoomMember, RoomProfile, RoomState, RoundState } from "../../types/domain";
+import type { ChatMessage, CreateGuessResult, DrawerWordContext, InitialQuizState, LocalizedLearningHint as LocalizedHint, PointerEventData, RoomMember, RoomProfile, RoomState, RoundState } from "../../types/domain";
 import { SketchCanvas, type SketchCanvasHandle } from "../canvas/SketchCanvas";
 import { canHostStartGame } from "../../utils/game";
 import type { AppLanguage } from "../../utils/language";
@@ -35,6 +39,8 @@ import { LocalizedLearningHint } from "../../components/LocalizedLearningHint";
 import { LanguageSelector } from "../../components/LanguageSelector";
 import { useGameMusic } from "../../components/GameMusicProvider";
 import { ChatPanel } from "../../components/chat/ChatPanel";
+import { InitialQuizPanel } from "../../components/game/InitialQuizPanel";
+import { RoomSettingsDialog } from "../../components/room/RoomSettingsDialog";
 
 function roomError(message: string, t: (key: string) => string) {
   const value = message.toUpperCase();
@@ -47,6 +53,11 @@ function roomError(message: string, t: (key: string) => string) {
   if (value.includes("ROUND_ENDED")) return t("roundEnded");
   if (value.includes("NOT_MEMBER")) return t("notRoomMember");
   if (value.includes("EMPTY")) return t("emptyGuess");
+  if (value.includes("INITIAL_QUIZ_INVALID_ANSWER")) return t("initialQuizInvalidAnswer");
+  if (value.includes("INITIAL_QUIZ_WORD_USED")) return t("initialQuizWordUsed");
+  if (value.includes("INITIAL_QUIZ_ALREADY_ANSWERED")) return t("initialQuizAlreadyAnswered");
+  if (value.includes("INITIAL_QUIZ_ENDED")) return t("initialQuizEnded");
+  if (value.includes("INITIAL_QUIZ_CONTENT_UNAVAILABLE")) return t("initialQuizContentUnavailable");
   return t("roomActionFailed");
 }
 
@@ -71,6 +82,10 @@ function displayMessage(message: ChatMessage, t: (key: string) => string) {
   if (content === "BOT_JOINED") return t("botJoined");
   if (content === "BOT_LEFT") return t("botLeft");
   if (content === "BOT_CORRECT") return t("botCorrect");
+  if (content === "ROOM_REOPENED") return t("roomReopened");
+  if (content === "ROOM_SETTINGS_UPDATED") return t("roomSettingsUpdated");
+  if (content === "INITIAL_QUIZ_STARTED") return t("initialQuizStarted");
+  if (content === "INITIAL_QUIZ_FINISHED") return t("initialQuizFinished");
   return content;
 }
 
@@ -88,6 +103,7 @@ export function RoomPage() {
   const [drawerWord, setDrawerWord] = useState<DrawerWordContext | null>(null);
   const [localizedHint, setLocalizedHint] = useState<LocalizedHint | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [initialQuiz, setInitialQuiz] = useState<InitialQuizState | null>(null);
   const [correctScore, setCorrectScore] = useState<{ roundId: string; userId: string; scoreDelta: number } | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [timeoutRevealCompleteRoundId, setTimeoutRevealCompleteRoundId] = useState<string | null>(null);
@@ -101,6 +117,7 @@ export function RoomPage() {
   const [copied, setCopied] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const canvasRef = useRef<SketchCanvasHandle>(null);
   const canvasBroadcastTailRef = useRef<Promise<void>>(Promise.resolve());
   const canvasReceivedLiveEventRef = useRef(false);
@@ -149,11 +166,12 @@ export function RoomPage() {
   const load = useCallback(async () => {
     if (!roomId) return;
     const loadVersion = ++loadVersionRef.current;
-    const [roomResult, memberResult, roundResult, messageResult] = await Promise.all([
+    const [roomResult, memberResult, roundResult, messageResult, initialQuizResult] = await Promise.all([
       getRoom(roomId),
       getRoomMembers(roomId),
       getCurrentRound(roomId),
       getMessages(roomId),
+      getInitialQuizState(roomId),
     ]);
     if (loadVersion !== loadVersionRef.current) return;
     if (roomResult.error || !roomResult.data || memberResult.error) {
@@ -172,6 +190,7 @@ export function RoomPage() {
     setOnlineCount(nextMembers.length);
     setRound(roundResult.data ?? null);
     setMessages(messageResult.data ?? []);
+    setInitialQuiz(initialQuizResult.error ? null : initialQuizResult.data?.[0] ?? null);
     const profileResult = await getProfiles(nextMembers.map((member) => member.user_id));
     if (loadVersion !== loadVersionRef.current) return;
     if (!profileResult.error) {
@@ -185,6 +204,13 @@ export function RoomPage() {
   }, [load]);
 
   useEffect(() => {
+    if (!initialQuiz || initialQuiz.status !== "active") return;
+    const delay = Math.max(0, new Date(initialQuiz.ends_at).getTime() - Date.now()) + 150;
+    const timer = window.setTimeout(() => void load(), delay);
+    return () => window.clearTimeout(timer);
+  }, [initialQuiz?.ends_at, initialQuiz?.status, load]);
+
+  useEffect(() => {
     if (!roomId || !user) return;
     const dataChannelId = globalThis.crypto.randomUUID();
     const dbChannel = supabase
@@ -193,6 +219,8 @@ export function RoomPage() {
       .on("postgres_changes", { event: "*", schema: "public", table: "sketchfy_room_members", filter: `room_id=eq.${roomId}` }, () => void load())
       .on("postgres_changes", { event: "*", schema: "public", table: "sketchfy_rounds", filter: `room_id=eq.${roomId}` }, () => void load())
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "sketchfy_messages", filter: `room_id=eq.${roomId}` }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "sketchfy_initial_quiz_rounds", filter: `room_id=eq.${roomId}` }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "sketchfy_initial_quiz_answers" }, () => void load())
       .subscribe();
     return () => {
       void supabase.removeChannel(dbChannel);
@@ -495,6 +523,40 @@ export function RoomPage() {
     navigate("/lobby", { replace: true });
   };
 
+  const saveRoomSettings = async (settings: { name: string; maxPlayers: number; roundsTotal: number; roundSeconds: number; category: string }) => {
+    if (!room) return;
+    setBusy(true);
+    setError("");
+    const result = await updateRoomSettings(room.id, settings);
+    setBusy(false);
+    if (result.error) {
+      setError(roomError(result.error.message ?? "", t));
+      return;
+    }
+    setSettingsOpen(false);
+    await load();
+    if (user) await realtimeRef.current?.send({ event: "state_changed", userId: user.id });
+  };
+
+  const submitInitialQuiz = async (answer: string) => {
+    if (!room || !initialQuiz) return;
+    setBusy(true);
+    setError("");
+    const result = await submitInitialQuizAnswer(room.id, initialQuiz.id, answer);
+    setBusy(false);
+    const response = result.data?.[0];
+    if (result.error) {
+      setError(roomError(result.error.message ?? "", t));
+      return;
+    }
+    if (!response?.accepted) {
+      setError(roomError(response?.message ?? "", t));
+      return;
+    }
+    await load();
+    if (user) await realtimeRef.current?.send({ event: "state_changed", userId: user.id });
+  };
+
   const leaveDialog = leaveConfirmOpen ? (
     <div className="modal-backdrop" role="presentation" onClick={() => !busy && setLeaveConfirmOpen(false)}>
       <section className="modal card leave-room-modal" role="dialog" aria-modal="true" aria-labelledby="leave-room-title" onClick={(event) => event.stopPropagation()}>
@@ -664,8 +726,10 @@ export function RoomPage() {
             </section>
           </div>
         ) : null}
+        {settingsOpen && isHost ? <RoomSettingsDialog busy={busy} currentMembers={members.length} onClose={() => setSettingsOpen(false)} onSave={saveRoomSettings} room={room} t={t} /> : null}
         <footer className="waiting-actions">
           <button className="btn btn-ghost" type="button" onClick={() => setLeaveConfirmOpen(true)}><DoorOpen size={17} />{t("leave")}</button>
+          {isHost ? <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => setSettingsOpen(true)}><Settings2 size={17} />{t("roomSettings")}</button> : null}
           {!isHost ? <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void act(() => setReady(room.id, !self?.is_ready))}><ShieldCheck size={17} />{self?.is_ready ? t("cancelReady") : t("ready")}</button> : null}
           {isHost ? <button className="btn btn-primary" type="button" disabled={busy || !canStart} title={!canStart ? t("startDisabledReason") : undefined} onClick={() => void act(() => startGame(room.id))}>{t("startGame")}</button> : null}
         </footer>
@@ -681,6 +745,7 @@ export function RoomPage() {
         <div className="word-panel" data-testid="word-panel" data-role={isDrawer ? "drawer" : "guesser"}>{revealedAnswer ? <><small>{t("roundAnswer")}</small><strong data-testid="round-answer-reveal">{revealedAnswer}</strong><span className="word-meta">{t("timeOver")}</span></> : isDrawer ? <><small>{t("drawWord")}</small><strong data-testid="drawer-prompt">{drawerPrompt}</strong>{drawerKoreanSource ? <span className="drawer-korean-source" data-testid="drawer-korean-source">{drawerKoreanSource}</span> : null}{drawerWord?.localized_reading && drawerWord.ui_locale !== "ko" ? <span className="drawer-localized-word" data-testid="drawer-localized-word">{drawerWord.localized_reading}</span> : null}{drawerWord?.localized_definition && drawerWord.ui_locale !== "ko" ? <small className="drawer-localized-definition" data-testid="drawer-localized-definition">{drawerWord.localized_definition}</small> : null}</> : <><small>{t("guessWord")}</small><strong>{"_ ".repeat(word?.hidden_length ?? word?.display_length ?? 0) || "…"}</strong><span className="word-meta">{word?.category ? `${t("category")}: ${word.category === "all" ? t("category_all") : word.category}` : null}{word?.hidden_length ? ` · ${t("wordHint")} ${word.hidden_length}` : ""}</span></>}</div>
         <div className="game-hud-actions">
           <div className={`timer ${secondsLeft <= 10 ? "urgent" : ""}`} aria-label={`${t("timer")}: ${secondsLeft}`}><Timer size={18} /><strong>{secondsLeft}</strong></div>
+          {isHost && round?.status === "drawing" && !initialQuiz ? <button className="game-initial-quiz-button" type="button" disabled={busy} title={t("initialQuizStart")} onClick={() => void act(() => startInitialQuiz(room.id))}><Bolt size={17} /><span>{t("initialQuiz")}</span></button> : null}
           <LanguageSelector compact />
           <button className="game-leave" type="button" aria-label={t("returnToLobby")} title={t("returnToLobby")} onClick={() => navigate("/lobby")}><DoorOpen size={18} /></button>
         </div>
@@ -728,6 +793,7 @@ export function RoomPage() {
         />
         {localizedHint ? <LocalizedLearningHint hint={localizedHint} /> : null}
       </div>
+      {initialQuiz && initialQuiz.status === "active" ? <InitialQuizPanel currentUserId={user?.id} onSubmit={submitInitialQuiz} quiz={initialQuiz} submitting={busy} t={t} /> : null}
       {error ? <p className="error game-error" role="alert">{error}</p> : null}
     </section>
   );
