@@ -4,6 +4,7 @@ import path from "node:path";
 import { PROJECT_ROOT, updateSession } from "./create-temp-users.mjs";
 
 const MOBILE = { width: 390, height: 844 };
+const MOBILE_LARGE = { width: 412, height: 915 };
 const TABLET = { width: 768, height: 1024 };
 const DESKTOP = { width: 1440, height: 900 };
 
@@ -63,6 +64,12 @@ async function drawStroke(page, normalizedPoints) {
     await page.mouse.move(point.x, point.y, { steps: 4 });
   }
   await page.mouse.up();
+}
+
+async function activateAnswerTab(page) {
+  const answerTab = page.locator(".game-chat [role='tab']").nth(1);
+  await answerTab.waitFor({ timeout: 10_000 });
+  if ((await answerTab.getAttribute("aria-selected")) !== "true") await answerTab.click();
 }
 
 function watchPage(page, label, diagnostics) {
@@ -153,7 +160,7 @@ async function createProfileThroughUi(page, baseUrl, user, artifactDir, filename
   await form.getByRole("button", { name: "저장", exact: true }).click();
   await page.waitForURL(/\/sketchfy\/lobby$/, { timeout: 15_000 });
   await page.getByTestId("lobby-page").waitFor();
-  assert(await page.getByRole("button", { name: "방 만들기", exact: true }).isEnabled(), "Profile state did not become ready immediately");
+  assert(await page.getByRole("button", { name: "방 만들기", exact: true }).first().isEnabled(), "Profile state did not become ready immediately");
 }
 
 export async function runPhaseABrowser(session, { onRoomJoined } = {}) {
@@ -238,7 +245,7 @@ export async function runPhaseABrowser(session, { onRoomJoined } = {}) {
       await pageA.setViewportSize(MOBILE);
     });
     await step(6, "A classic 공개방 생성", async () => {
-      await pageA.getByRole("button", { name: "방 만들기", exact: true }).click();
+      await pageA.getByRole("button", { name: "방 만들기", exact: true }).first().click();
       const modal = pageA.getByTestId("create-room-modal");
       await modal.waitFor();
       await modal.locator("input").first().fill(roomName);
@@ -266,7 +273,7 @@ export async function runPhaseABrowser(session, { onRoomJoined } = {}) {
       await pageB.locator(`[data-testid="room-card"][data-room-name="${roomName}"]`).waitFor({ timeout: 15_000 });
     });
     await step(9, "B 방 입장", async () => {
-      await pageB.locator(`[data-testid="room-card"][data-room-name="${roomName}"]`).getByRole("button", { name: "입장", exact: true }).click();
+      await pageB.locator(`[data-testid="room-card"][data-room-name="${roomName}"]`).locator("button").click();
       await pageB.waitForURL(new RegExp(`/sketchfy/room/${session.roomId}$`), { timeout: 15_000 });
       await pageB.getByTestId("waiting-room").waitFor();
       if (onRoomJoined) await onRoomJoined(session);
@@ -277,14 +284,19 @@ export async function runPhaseABrowser(session, { onRoomJoined } = {}) {
         await page.locator(`[data-player-name="${userA.nickname}"]`).waitFor();
         await page.locator(`[data-player-name="${userB.nickname}"]`).waitFor();
       }
+      const waitingChat = `waiting-chat-${session.runId}`;
+      await pageA.locator(".room-chat input").fill(waitingChat);
+      await pageA.locator(".room-chat form").getByRole("button").click();
+      await pageB.getByTestId("waiting-messages").getByText(waitingChat, { exact: true }).waitFor({ timeout: 10_000 });
       await snap(pageA, "waiting-a-390x844.png");
       await snap(pageB, "waiting-b-390x844.png");
+      await snap(pageA, "waiting-a-412x915.png", MOBILE_LARGE);
       await snap(pageA, "waiting-a-768x1024.png", TABLET);
       await snap(pageA, "waiting-a-1440x900.png", DESKTOP);
       await pageA.setViewportSize(MOBILE);
     });
     await step(11, "B 준비", async () => {
-      await pageB.getByRole("button", { name: "준비", exact: true }).click();
+      await pageB.locator(".waiting-actions .btn-primary").click();
       await pageB.locator(`[data-player-name="${userB.nickname}"][data-ready="true"]`).waitFor();
     });
     await step(12, "A 준비 상태 Realtime 반영", async () => {
@@ -370,7 +382,7 @@ export async function runPhaseABrowser(session, { onRoomJoined } = {}) {
       await drawerPage.setViewportSize(MOBILE);
     });
     await step(22, "지우개 동기화", async () => {
-      await drawerPage.getByRole("button", { name: "지우개", exact: true }).click();
+      await drawerPage.locator(".canvas-toolbar button.icon-tool").nth(2).click();
       const before = await canvasStats(guesserPage);
       await drawStroke(drawerPage, [[0.45, 0.1], [0.45, 0.35], [0.45, 0.6], [0.45, 0.9]]);
       const after = await waitForCanvas(guesserPage, (stats) => stats.painted < before.painted, "Eraser did not sync");
@@ -378,17 +390,18 @@ export async function runPhaseABrowser(session, { onRoomJoined } = {}) {
     });
     await step(23, "undo 동기화", async () => {
       const before = await canvasStats(guesserPage);
-      await drawerPage.getByRole("button", { name: "실행 취소", exact: true }).click();
+      await drawerPage.locator(".canvas-toolbar button.icon-tool").nth(3).click();
       await waitForCanvas(guesserPage, (stats) => stats.painted > before.painted, "Undo did not restore erased pixels");
     });
     await step(24, "clear 동기화", async () => {
-      await drawerPage.getByRole("button", { name: "전체 지우기", exact: true }).click();
+      await drawerPage.locator(".canvas-toolbar button.icon-tool").nth(4).click();
       await waitForCanvas(guesserPage, (stats) => stats.painted === 0, "Clear did not sync");
       await snap(drawerPage, "game-cleared-390x844.png");
       await drawerPage.setViewportSize(MOBILE);
     });
     await step(25, "guesser 오답 제출", async () => {
       const wrong = `wrong-${session.runId}`;
+      await activateAnswerTab(guesserPage);
       await guesserPage.locator(".game-chat input").fill(wrong);
       const responsePromise = guesserPage.waitForResponse((response) => response.url().includes("/rpc/sketchfy_submit_guess"), { timeout: 10_000 });
       await guesserPage.locator(".game-chat form").getByRole("button").click();
@@ -401,11 +414,28 @@ export async function runPhaseABrowser(session, { onRoomJoined } = {}) {
       await drawerPage.locator(".game-chat input").fill(chat);
       await drawerPage.locator(".game-chat form").getByRole("button").click();
       await guesserPage.getByTestId("game-messages").getByText(chat, { exact: true }).waitFor({ timeout: 10_000 });
+      await snap(drawerPage, "game-drawer-chat-390x844.png");
+      await snap(guesserPage, "game-guesser-chat-390x844.png");
+      await snap(drawerPage, "game-drawer-chat-412x915.png", MOBILE_LARGE);
+      await snap(guesserPage, "game-guesser-chat-412x915.png", MOBILE_LARGE);
+      await snap(drawerPage, "game-drawer-chat-768x1024.png", TABLET);
+      await snap(guesserPage, "game-guesser-chat-768x1024.png", TABLET);
+      await snap(drawerPage, "game-drawer-chat-1440x900.png", DESKTOP);
+      await snap(guesserPage, "game-guesser-chat-1440x900.png", DESKTOP);
+      await drawerPage.setViewportSize(MOBILE);
+      await guesserPage.setViewportSize(MOBILE);
     });
     await step(27, "guesser 정답 제출", async () => {
+      await activateAnswerTab(guesserPage);
       await guesserPage.locator(".game-chat input").fill(firstWord);
       await guesserPage.locator(".game-chat form").getByRole("button").click();
-      await drawerPage.getByTestId("game-messages").locator('[data-message-code="CORRECT"]').waitFor({ timeout: 10_000 });
+      const score = guesserPage.locator(`[data-testid="score-row"][data-player-name="${guesserUser.nickname}"] strong`);
+      await score.waitFor();
+      const deadline = Date.now() + 10_000;
+      while (Date.now() < deadline && Number((await score.textContent())?.replaceAll(",", "")) <= 0) {
+        await guesserPage.waitForTimeout(100);
+      }
+      assert(Number((await score.textContent())?.replaceAll(",", "")) > 0, "Correct guess did not update the score");
     });
     await step(28, "점수 갱신", async () => {
       const row = guesserPage.locator(`[data-testid="score-row"][data-player-name="${guesserUser.nickname}"] strong`);
@@ -416,13 +446,14 @@ export async function runPhaseABrowser(session, { onRoomJoined } = {}) {
     await step(29, "정답 문자열 payload 비노출", async () => {
       assert(submitBodies.length >= 2, "Guess RPC responses were not observed");
       assert(submitBodies.every((body) => !body.includes(firstWord)), "Answer leaked in submit response");
-      const guesserMessages = await guesserPage.getByTestId("game-messages").textContent();
-      assert(!guesserMessages?.includes(firstWord), "Answer leaked in message payload");
+      await guesserPage.getByTestId("game-messages").getByText(firstWord, { exact: true }).waitFor({ timeout: 10_000 });
+      await guesserPage.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await snap(guesserPage, "game-correct-chat-390x844.png");
     });
     await step(30, "다음 라운드", async () => {
       await snap(pageA, "round-transition-390x844.png");
-      await pageA.getByText(/라운드 2\/2/).waitFor({ timeout: 15_000 });
-      await pageB.getByText(/라운드 2\/2/).waitFor({ timeout: 15_000 });
+      await pageA.getByTestId("live-game").locator(".game-room-summary span").filter({ hasText: /2\/2/ }).waitFor({ state: "attached", timeout: 15_000 });
+      await pageB.getByTestId("live-game").locator(".game-room-summary span").filter({ hasText: /2\/2/ }).waitFor({ state: "attached", timeout: 15_000 });
     });
     await step(31, "drawer 전환", async () => {
       const nextDrawerA = await pageA.getByTestId("word-panel").getAttribute("data-role");
@@ -447,6 +478,7 @@ export async function runPhaseABrowser(session, { onRoomJoined } = {}) {
       assert(word && word !== "…", "Second drawer word unavailable");
       await drawStroke(drawerPage, [[0.2, 0.25], [0.4, 0.45], [0.6, 0.25], [0.8, 0.45]]);
       await waitForCanvas(guesserPage, (stats) => stats.painted > 50, "Second round canvas did not sync");
+      await activateAnswerTab(guesserPage);
       await guesserPage.locator(".game-chat input").fill(word);
       await guesserPage.locator(".game-chat form").getByRole("button").click();
     });

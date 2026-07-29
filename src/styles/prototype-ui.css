@@ -19,8 +19,20 @@
    prototype layer: the previous prototype compact grid won the cascade and
    capped the usable board to a small preview. */
 @media (max-width:640px) {
-  .is-game-route .game-main { height:100dvh!important; min-height:0!important; padding:.2rem!important; overflow:hidden!important; }
-  .live-game { height:100dvh!important; min-height:0!important; padding:.2rem!important; grid-template-rows:auto minmax(0,1fr)!important; gap:.25rem!important; }
+  /* Bottom-navigation padding belongs to lobby/profile routes only.  Leaving
+     it on the document during a room route creates an extra scrollable 82px;
+     mobile scroll restoration then hides the game HUD above the viewport. */
+  html:has(.game-root.is-game-route), body:has(.game-root.is-game-route) {
+    height:100%;
+    overflow:hidden;
+    overscroll-behavior:none;
+  }
+  body:has(.game-root.is-game-route) { padding-bottom:0!important; }
+  /* The route shell owns the visual viewport.  Giving both the shell and its
+     child a separate 100dvh height pushed the HUD above the visible phone
+     viewport after Safari/Chrome restored scroll position. */
+  .is-game-route .game-main { height:100%!important; min-height:0!important; padding:.2rem!important; overflow:hidden!important; }
+  .live-game { height:100%!important; min-height:0!important; padding:.2rem!important; grid-template-rows:auto minmax(0,1fr)!important; gap:.25rem!important; }
   .game-hud { min-height:48px!important; height:48px!important; padding:.2rem .35rem!important; }
   .game-room-summary span { display:none!important; }
   /* The word must remain in the HUD on phones.  It used to be duplicated in
@@ -32,7 +44,7 @@
   .game-hud .word-panel strong { display:block!important; max-width:100%; overflow:hidden; color:#30238d; font-size:1.08rem!important; line-height:1.2; text-overflow:ellipsis; white-space:nowrap; }
   .game-hud .word-panel .drawer-localized-word,.game-hud .word-panel .word-meta { display:block; max-width:100%; overflow:hidden; color:#5e5690; font-size:.74rem; line-height:1.15; text-overflow:ellipsis; white-space:nowrap; }
   .game-hud .word-panel .drawer-localized-definition { display:none!important; }
-  .game-layout { height:100%!important; min-height:0!important; grid-template-rows:40px minmax(0,1fr) 66px!important; gap:.25rem!important; overflow:hidden!important; }
+  .game-layout { height:100%!important; min-height:0!important; grid-template-rows:40px minmax(0,1fr) 112px!important; gap:.25rem!important; overflow:hidden!important; }
   .score-panel { min-height:40px!important; height:40px!important; padding:.18rem .3rem!important; }
   .score-panel > div { min-height:34px!important; min-width:104px!important; padding:.15rem .3rem!important; }
   .score-panel > div .cute-avatar,.score-panel > div .avatar-dot { width:24px!important; height:24px!important; }
@@ -43,8 +55,12 @@
   .game-canvas-area .tool-button { flex:0 0 40px!important; min-width:40px!important; min-height:40px!important; padding:0!important; }
   .game-canvas-area .color-swatch { width:25px!important; height:25px!important; }
   .game-canvas-area .brush-range { min-height:40px!important; }
-  .game-chat { min-height:66px!important; height:66px!important; padding:.22rem .3rem!important; }
-  .game-chat .message-list,.game-chat .game-panel-title { display:none!important; }
-  .game-chat .chat-form { margin:0!important; padding:0!important; }
+  .game-chat { min-height:112px!important; height:112px!important; padding:.22rem .3rem!important; grid-template-rows:auto minmax(0,1fr) auto!important; }
+  .game-chat .game-panel-title { display:flex!important; padding:0 .1rem .12rem!important; font-size:.72rem!important; }
+  .game-chat .message-list { display:block!important; min-height:0!important; max-height:none!important; overflow-y:auto!important; overscroll-behavior:contain; padding:0 .1rem!important; }
+  .game-chat .message-list p { display:flex!important; gap:.25rem; margin:0 0 .14rem!important; padding:.18rem .3rem!important; font-size:.66rem!important; line-height:1.25!important; }
+  .game-chat .message-list p strong { flex:0 0 auto; max-width:35%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .game-chat .message-list p span { min-width:0; overflow-wrap:anywhere; }
+  .game-chat .chat-form { margin:0!important; padding:.16rem 0 0!important; }
   .game-chat .input,.game-chat .btn { min-height:42px!important; }
 }

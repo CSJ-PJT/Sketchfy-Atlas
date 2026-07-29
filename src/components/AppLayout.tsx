@@ -1,4 +1,5 @@
 import { Bell, Home, LogIn, Palette, Search, User } from "lucide-react";
+import { useLayoutEffect } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/authContext";
 import { useI18n } from "../lib/i18n";
@@ -15,6 +16,13 @@ export function AppLayout() {
   const inGame = location.pathname.startsWith("/room/");
   const inResult = location.pathname.startsWith("/result/");
   const showBottomNavigation = Boolean(user) && (location.pathname === "/lobby" || location.pathname === "/profile");
+
+  // Mobile browsers restore the previous document scroll position when the
+  // room route opens. A game board owns the full visual viewport, so restoring
+  // a lobby scroll offset can hide its HUD (including the Drawer prompt).
+  useLayoutEffect(() => {
+    if (inGame) window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [inGame]);
 
   return (
     <div className={`page-shell game-root ${inGame ? "is-game-route" : ""}`}>

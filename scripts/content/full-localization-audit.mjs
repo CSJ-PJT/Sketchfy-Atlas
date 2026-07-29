@@ -96,6 +96,49 @@ function placeholders(value) {
 
 const wordSystem = `You are the senior localization editor for a Korean draw-and-guess game. Translate every Korean source term independently; never copy an existing machine translation. Return JSON only: {"items":[{"id":number,"en":string,"ja":string,"jaReading":string,"zhCN":string,"es":string,"drawSafe":boolean}]}. All terms are intended as simple, drawable game nouns. English and Spanish must be common singular game-friendly nouns without articles. Japanese must use natural Japanese game vocabulary, never a Korean sound-alike; jaReading must be hiragana reading for the Japanese term. Chinese must use Simplified Chinese. Do not add explanations, punctuation, parentheses, or definitions. If a term is abstract, grammatical, offensive, or unsuitable to draw, set drawSafe false but still translate accurately. Cultural nouns may use a familiar target-language name only when that is the normal term.`;
 
+function normalizeWordBatch(batch, output) {
+  const entries = Array.isArray(output?.items) ? output.items : [];
+  if (entries.length !== batch.length) throw new Error("WORD_BATCH_LENGTH_INVALID");
+
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  return batch.map((word) => {
+    const entry = byId.get(word.id);
+    if (!entry || !["en", "ja", "jaReading", "zhCN", "es"].every((key) => clean(entry[key]))) {
+      throw new Error("WORD_TRANSLATION_INVALID");
+    }
+
+    const normalized = {
+      ...entry,
+      en: clean(entry.en),
+      ja: clean(entry.ja),
+      jaReading: clean(entry.jaReading),
+      zhCN: clean(entry.zhCN),
+      es: clean(entry.es),
+      drawSafe: entry.drawSafe !== false,
+    };
+    if (/[가-힣]/.test(normalized.ja) || /[가-힣]/.test(normalized.zhCN)) {
+      throw new Error("WORD_TARGET_SCRIPT_INVALID");
+    }
+    return { word, entry: normalized };
+  });
+}
+
+async function translateWordBatch(apiKey, batch) {
+  const payload = { items: batch.map((word) => ({ id: word.id, ko: word.word_ko })) };
+  let lastError = null;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const correction = attempt === 1
+        ? ""
+        : " Previous output failed validation. Japanese and Simplified Chinese must contain no Hangul characters; use the normal native spelling, including for Korean cultural nouns.";
+      return normalizeWordBatch(batch, await openAiJson(apiKey, `${wordSystem}${correction}`, payload));
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw new Error(`WORD_BATCH_TRANSLATION_INVALID_AFTER_RETRIES:${lastError?.message ?? "unknown"}`);
+}
+
 async function reviewWords(config) {
   const db = { url: config.url, serviceKey: config.serviceKey };
   const words = await allRows(db, "sketchfy_words?select=id,word_ko,enabled&order=id.asc");
@@ -127,23 +170,19 @@ async function reviewWords(config) {
   const reviewed = [];
   const wordBatches = chunks(selected, 20);
   for (const group of chunks(wordBatches, 5)) {
-    const outputs = await Promise.all(group.map((batch) => openAiJson(config.apiKey, wordSystem, { items: batch.map((word) => ({ id: word.id, ko: word.word_ko })) })));
-    for (let index = 0; index < group.length; index += 1) {
-      const batch = group[index];
-      const output = outputs[index];
-    const entries = Array.isArray(output.items) ? output.items : [];
-    if (entries.length !== batch.length) throw new Error("WORD_BATCH_LENGTH_INVALID");
-    const byId = new Map(entries.map((entry) => [entry.id, entry]));
-    for (const word of batch) {
-      const entry = byId.get(word.id);
-      if (!entry || !["en", "ja", "jaReading", "zhCN", "es"].every((key) => clean(entry[key]))) throw new Error("WORD_TRANSLATION_INVALID");
-      if (/[가-힣]/.test(clean(entry.ja)) || /[가-힣]/.test(clean(entry.zhCN))) throw new Error("WORD_TARGET_SCRIPT_INVALID");
-      reviewed.push({ word, entry: { ...entry, en: clean(entry.en), ja: clean(entry.ja), jaReading: clean(entry.jaReading), zhCN: clean(entry.zhCN), es: clean(entry.es), drawSafe: entry.drawSafe !== false } });
-    }
+    const translated = await Promise.all(group.map((batch) => translateWordBatch(config.apiKey, batch)));
+    for (const batch of translated) {
+      reviewed.push(...batch);
       process.stdout.write(`Reviewed vocabulary ${reviewed.length}/${selected.length}\n`);
     }
   }
-  if (dryRun) return { wordReviewed: reviewed.length, disabled: reviewed.filter((row) => !row.entry.drawSafe).length };
+  if (dryRun) {
+    return {
+      wordReviewed: reviewed.length,
+      disabled: reviewed.filter((row) => !row.entry.drawSafe).length,
+      drawSafeWordIds: reviewed.filter((row) => row.entry.drawSafe).map((row) => row.word.id),
+    };
+  }
   const rows = [];
   for (const { word, entry } of reviewed) {
     const values = { ko: word.word_ko, en: entry.en, ja: entry.ja, "zh-CN": entry.zhCN, es: entry.es };
@@ -181,7 +220,12 @@ async function reviewWords(config) {
       }
     }));
   }
-  return { wordReviewed: reviewed.length, disabled: reviewed.filter((row) => !row.entry.drawSafe).length, englishUniquenessConflicts };
+  return {
+    wordReviewed: reviewed.length,
+    disabled: reviewed.filter((row) => !row.entry.drawSafe).length,
+    drawSafeWordIds: reviewed.filter((row) => row.entry.drawSafe).map((row) => row.word.id),
+    englishUniquenessConflicts,
+  };
 }
 
 const uiSystem = `You are a senior game UI localizer. Translate the English UI values into the requested target locale as natural native game UI, not literal word-for-word output. Return JSON only: {"translations":{"key":"value"}}. Preserve every placeholder exactly, including braces. Keep the brand Sketchfy Atlas unchanged. Use established game terms: Japanese Drawer is 描き手 (never 引き出し), a drawing prompt is お題 (never 描く言葉), and a player currently drawing is 描き手が描画中です. Do not add keys, omit keys, markdown, explanations, or quotation marks inside values.`;

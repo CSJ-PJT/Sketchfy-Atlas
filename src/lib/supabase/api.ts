@@ -5,6 +5,11 @@ import type {
   GameMode,
   HintMode,
   LearningHint,
+  LearningAttempt,
+  LearningReviewWord,
+  LearningSessionCompletion,
+  LearningSessionStartWord,
+  LearningSessionWord,
   LearningLevel,
   LearningRoundSummary,
   PublicRoom,
@@ -313,8 +318,9 @@ export function getMessages(roomId: string) {
     .from("sketchfy_messages")
     .select("id,room_id,round_id,user_id,type,content,is_correct,created_at")
     .eq("room_id", roomId)
-    .order("created_at")
-    .limit(100) as unknown as ApiResult<ChatMessage[]>;
+    // A room transcript belongs to the room session.  Do not silently drop
+    // earlier messages after a busy round; the chat panel itself is scrollable.
+    .order("created_at") as unknown as ApiResult<ChatMessage[]>;
 }
 
 export function getGameResult(roomId: string) {
@@ -372,6 +378,34 @@ export function getPracticeWord(uiLocale: AppLanguage, level?: string | null) {
     p_ui_locale: uiLocale,
     p_level: level ?? null,
   }) as unknown as ApiResult<PracticeWord[]>;
+}
+
+export function getLearningSessionWords(supportLocale: AppLanguage, limit = 5) {
+  return supabase.rpc("sketchfy_get_learning_session_words", {
+    p_support_locale: supportLocale,
+    p_limit: limit,
+  }) as unknown as ApiResult<LearningSessionWord[]>;
+}
+
+export function startLearningSession(supportLocale: AppLanguage) {
+  return supabase.rpc("sketchfy_start_learning_session", {
+    p_support_locale: supportLocale,
+  }) as unknown as ApiResult<LearningSessionStartWord[]>;
+}
+
+export function getLearningReviewQueue(supportLocale: AppLanguage, limit = 10) {
+  return supabase.rpc("sketchfy_get_learning_review_queue", {
+    p_support_locale: supportLocale,
+    p_limit: limit,
+  }) as unknown as ApiResult<LearningReviewWord[]>;
+}
+
+export function completeLearningSession(sessionId: string, supportLocale: AppLanguage, attempts: LearningAttempt[]) {
+  return supabase.rpc("sketchfy_complete_learning_session", {
+    p_session_id: sessionId,
+    p_support_locale: supportLocale,
+    p_attempts: attempts,
+  }) as unknown as ApiResult<LearningSessionCompletion[]>;
 }
 
 export function getLocalizedLearningHint(roomId: string, roundId: string, uiLocale: AppLanguage) {

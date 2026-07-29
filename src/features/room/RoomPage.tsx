@@ -1,5 +1,5 @@
-import { Bot, Check, Clipboard, Crown, DoorOpen, Globe2, MessageCircle, Send, ShieldCheck, Timer, UserRoundPlus, Users, X } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Bot, Check, Clipboard, Crown, DoorOpen, Globe2, Send, ShieldCheck, Timer, UserRoundPlus, Users, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Avatar } from "../../components/game/Avatar";
 import { useAuth } from "../../hooks/authContext";
@@ -34,6 +34,7 @@ import type { AppLanguage } from "../../utils/language";
 import { LocalizedLearningHint } from "../../components/LocalizedLearningHint";
 import { LanguageSelector } from "../../components/LanguageSelector";
 import { useGameMusic } from "../../components/GameMusicProvider";
+import { ChatPanel } from "../../components/chat/ChatPanel";
 
 function roomError(message: string, t: (key: string) => string) {
   const value = message.toUpperCase();
@@ -49,7 +50,19 @@ function roomError(message: string, t: (key: string) => string) {
   return t("roomActionFailed");
 }
 
-function displayMessage(content: string, t: (key: string) => string) {
+const ANSWER_REVEAL_PREFIX = "ANSWER_REVEAL:";
+const TIMEOUT_REVEAL_MS = 4_000;
+
+function getRevealedAnswer(message: ChatMessage | undefined) {
+  if (!message || message.type !== "system" || !message.content.startsWith(ANSWER_REVEAL_PREFIX)) return null;
+  const answer = message.content.slice(ANSWER_REVEAL_PREFIX.length).trim();
+  return answer || null;
+}
+
+function displayMessage(message: ChatMessage, t: (key: string) => string) {
+  const { content } = message;
+  const answer = getRevealedAnswer(message);
+  if (answer) return `${t("roundAnswer")}: ${answer}`;
   if (content === "PLAYER_JOINED") return t("joinRoom");
   if (content === "PLAYER_LEFT") return t("leave");
   if (content === "GAME_STARTED") return t("gameStart");
@@ -75,8 +88,9 @@ export function RoomPage() {
   const [drawerWord, setDrawerWord] = useState<DrawerWordContext | null>(null);
   const [localizedHint, setLocalizedHint] = useState<LocalizedHint | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState("");
+  const [correctScore, setCorrectScore] = useState<{ roundId: string; userId: string; scoreDelta: number } | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const [timeoutRevealCompleteRoundId, setTimeoutRevealCompleteRoundId] = useState<string | null>(null);
   const [lobbyPeople, setLobbyPeople] = useState<LobbyPerson[]>([]);
   const [timerRoundId, setTimerRoundId] = useState<string | null>(null);
   const [onlineCount, setOnlineCount] = useState(0);
@@ -103,6 +117,7 @@ export function RoomPage() {
   const drawerIdRef = useRef<string | null>(null);
   const advancedRoundRef = useRef<string | null>(null);
   const loadVersionRef = useRef(0);
+  const wordRequestVersionRef = useRef(0);
   const resultNavigationRef = useRef(false);
   const botGuessRoundRef = useRef<string | null>(null);
 
@@ -287,21 +302,25 @@ export function RoomPage() {
   }, [round?.id, room?.id, room?.current_drawer_id, user?.id]);
 
   useEffect(() => {
+    const requestVersion = ++wordRequestVersionRef.current;
     if (!round || !room) {
       setWord(null);
       setDrawerWord(null);
       return;
     }
+    setWord(null);
+    setDrawerWord(null);
     void getCurrentWord(room.id, language).then((result) => {
-      if (!result.error) setWord(result.data?.[0] ?? null);
+      if (requestVersion !== wordRequestVersionRef.current || result.error) return;
+      setWord(result.data?.[0] ?? null);
     });
     // The server authoritatively returns a drawer context only to the current
     // drawer. Do not wait for a possibly-late room realtime update before
     // asking for it; otherwise the newly selected Drawer can see neither the
     // prompt nor the drawing controls on mobile.
-    setDrawerWord(null);
     void getDrawerWordContext(room.id, language).then((result) => {
-      if (!result.error) setDrawerWord(result.data?.[0] ?? null);
+      if (requestVersion !== wordRequestVersionRef.current || result.error) return;
+      setDrawerWord(result.data?.[0] ?? null);
     });
   }, [language, round?.id, room?.id, user?.id]);
 
@@ -323,8 +342,42 @@ export function RoomPage() {
   // It bridges the short interval before room-status realtime reaches a mobile
   // client, without revealing the prompt to Guessers.
   const isDrawer = room?.current_drawer_id === user?.id || Boolean(drawerWord?.word_ko);
+  const drawerPrompt = drawerWord?.localized_word
+    ?? drawerWord?.word_ko
+    ?? word?.word
+    ?? word?.word_ko
+    ?? word?.word_en
+    ?? "…";
+  const drawerKoreanSource = drawerWord?.ui_locale && drawerWord.ui_locale !== "ko"
+    && drawerWord.word_ko !== drawerPrompt
+    ? drawerWord.word_ko
+    : null;
   const self = members.find((member) => member.user_id === user?.id);
   const canStart = room && user ? canHostStartGame(room.host_id, user.id, members, room.game_mode) : false;
+  const revealedAnswer = useMemo(
+    () => messages
+      .filter((message) => message.round_id === round?.id)
+      .reverse()
+      .map(getRevealedAnswer)
+      .find((answer): answer is string => Boolean(answer)),
+    [messages, round?.id],
+  );
+  const timedOutRound = Boolean(
+    round?.status === "finished"
+    && round.ended_at
+    && new Date(round.ended_at).getTime() >= new Date(round.ends_at).getTime(),
+  );
+
+  useEffect(() => {
+    if (!round || !timedOutRound || !round.ended_at) {
+      setTimeoutRevealCompleteRoundId(null);
+      return;
+    }
+    setTimeoutRevealCompleteRoundId(null);
+    const remaining = Math.max(0, new Date(round.ended_at).getTime() + TIMEOUT_REVEAL_MS - Date.now());
+    const timer = window.setTimeout(() => setTimeoutRevealCompleteRoundId(round.id), remaining);
+    return () => window.clearTimeout(timer);
+  }, [round?.ended_at, round?.id, timedOutRound]);
 
   useEffect(() => {
     if (!room || !round || !user || !isHost || room.status !== "playing" || round.status !== "drawing" || !members.some((member) => member.is_bot)) {
@@ -359,6 +412,9 @@ export function RoomPage() {
 
   const advanceRound = useCallback(async () => {
     if (!room || !round || !isHost || round.status !== "finished" || advancedRoundRef.current === round.id) return;
+    // A timeout deserves a short, shared reveal window before the host starts
+    // the next round.  Correct-answer finishes keep the existing fast flow.
+    if (timedOutRound && timeoutRevealCompleteRoundId !== round.id) return;
     advancedRoundRef.current = round.id;
     const isLastRound = room.current_round >= room.rounds_total;
     const result = isLastRound ? await finishGame(room.id) : await startNextRound(room.id);
@@ -368,7 +424,7 @@ export function RoomPage() {
       return;
     }
     if (isLastRound) navigateToResultOnce(room.id, "finish-game-success");
-  }, [room, round, isHost, navigateToResultOnce, t]);
+  }, [room, round, isHost, navigateToResultOnce, t, timedOutRound, timeoutRevealCompleteRoundId]);
 
   useEffect(() => {
     void advanceRound();
@@ -452,11 +508,8 @@ export function RoomPage() {
     </div>
   ) : null;
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    const content = input.trim();
+  const submitGuessContent = async (content: string) => {
     if (!content || !room) return;
-    setInput("");
     if (room.status === "playing" && round && !isDrawer) {
       setBusy(true);
       const result = await submitGuess(room.id, round.id, content, language);
@@ -467,12 +520,18 @@ export function RoomPage() {
       } else if (response && !["WRONG", "CORRECT"].includes(response.message)) {
         setError(roomError(response.message, t));
       } else {
+        if (response?.is_correct && user) {
+          setCorrectScore({ roundId: round.id, userId: user.id, scoreDelta: response.score_delta });
+        }
         await load();
         if (user) await realtimeRef.current?.send({ event: "state_changed", userId: user.id });
       }
-    } else {
-      await act(() => sendMessage(room.id, content));
     }
+  };
+
+  const sendChatContent = async (content: string) => {
+    if (!content || !room) return;
+    await act(() => sendMessage(room.id, content));
   };
 
   const playerRows = useMemo(() => members.map((member) => ({
@@ -556,11 +615,23 @@ export function RoomPage() {
               {Array.from({ length: Math.max(0, room.max_players - members.length) }).map((_, index) => <button className="player-slot empty invite-slot" type="button" key={index} onClick={() => setInviteOpen(true)}><UserRoundPlus size={28} /><strong>{t("emptySlot")}</strong><span>{t("roomCode")}</span></button>)}
             </div>
           </section>
-          <section className="room-chat">
-            <h2><MessageCircle size={19} />{t("chat")}</h2>
-            <div className="message-list">{messages.map((message) => <p data-message-code={message.content} key={message.id}><strong>{message.user_id ? profiles[message.user_id]?.nickname ?? t("system") : t("system")}</strong><span>{displayMessage(message.content, t)}</span></p>)}</div>
-            <form className="chat-form" onSubmit={submit}><input className="input" value={input} maxLength={240} onChange={(event) => setInput(event.target.value)} placeholder={t("chatPlaceholder")} /><button className="btn" type="submit"><Send size={16} /></button></form>
-          </section>
+          <ChatPanel
+            answerPlaceholder={t("answerInputKoreanPlaceholder")}
+            busy={busy}
+            currentDrawerId={room.current_drawer_id}
+            currentUserId={user?.id}
+            correctScore={correctScore}
+            formatMessage={(message) => displayMessage(message, t)}
+            hostId={room.host_id}
+            language={language}
+            members={members}
+            messageTestId="waiting-messages"
+            messages={messages}
+            onSendChat={sendChatContent}
+            profiles={profiles}
+            t={t}
+            variant="waiting"
+          />
         </div>
         {error ? <p className="error" role="alert">{error}</p> : null}
         {inviteOpen ? (
@@ -607,7 +678,7 @@ export function RoomPage() {
       <section className="live-game" data-testid="live-game" data-game-role={isDrawer ? "drawer" : "guesser"}>
       <header className="game-hud">
         <div className="game-room-summary"><strong title={room.name}>{room.name}</strong><span>{t("round")} {room.current_round}/{room.rounds_total}</span></div>
-        <div className="word-panel" data-testid="word-panel" data-role={isDrawer ? "drawer" : "guesser"}>{isDrawer ? <><small>{t("drawWord")}</small><strong>{drawerWord?.word_ko ?? word?.word_ko ?? word?.word_en ?? word?.word ?? "…"}</strong>{drawerWord?.localized_word && drawerWord.ui_locale !== "ko" ? <span className="drawer-localized-word" data-testid="drawer-localized-word">{drawerWord.localized_word}{drawerWord.localized_reading ? ` · ${drawerWord.localized_reading}` : ""}</span> : null}{drawerWord?.localized_definition && drawerWord.ui_locale !== "ko" ? <small className="drawer-localized-definition" data-testid="drawer-localized-definition">{drawerWord.localized_definition}</small> : null}</> : <><small>{t("guessWord")}</small><strong>{"_ ".repeat(word?.hidden_length ?? word?.display_length ?? 0) || "…"}</strong><span className="word-meta">{word?.category ? `${t("category")}: ${word.category === "all" ? t("category_all") : word.category}` : null}{word?.hidden_length ? ` · ${t("wordHint")} ${word.hidden_length}` : ""}</span></>}</div>
+        <div className="word-panel" data-testid="word-panel" data-role={isDrawer ? "drawer" : "guesser"}>{revealedAnswer ? <><small>{t("roundAnswer")}</small><strong data-testid="round-answer-reveal">{revealedAnswer}</strong><span className="word-meta">{t("timeOver")}</span></> : isDrawer ? <><small>{t("drawWord")}</small><strong data-testid="drawer-prompt">{drawerPrompt}</strong>{drawerKoreanSource ? <span className="drawer-korean-source" data-testid="drawer-korean-source">{drawerKoreanSource}</span> : null}{drawerWord?.localized_reading && drawerWord.ui_locale !== "ko" ? <span className="drawer-localized-word" data-testid="drawer-localized-word">{drawerWord.localized_reading}</span> : null}{drawerWord?.localized_definition && drawerWord.ui_locale !== "ko" ? <small className="drawer-localized-definition" data-testid="drawer-localized-definition">{drawerWord.localized_definition}</small> : null}</> : <><small>{t("guessWord")}</small><strong>{"_ ".repeat(word?.hidden_length ?? word?.display_length ?? 0) || "…"}</strong><span className="word-meta">{word?.category ? `${t("category")}: ${word.category === "all" ? t("category_all") : word.category}` : null}{word?.hidden_length ? ` · ${t("wordHint")} ${word.hidden_length}` : ""}</span></>}</div>
         <div className="game-hud-actions">
           <div className={`timer ${secondsLeft <= 10 ? "urgent" : ""}`} aria-label={`${t("timer")}: ${secondsLeft}`}><Timer size={18} /><strong>{secondsLeft}</strong></div>
           <LanguageSelector compact />
@@ -624,7 +695,7 @@ export function RoomPage() {
         <main className="game-canvas-area">
           <SketchCanvas
             ref={canvasRef}
-            readonly={!isDrawer}
+            readonly={!isDrawer || round?.status !== "drawing"}
             brushColor="#111827"
             brushSize={5}
             toolLabels={{ pen: t("pen"), brush: t("brush"), eraser: t("eraser"), clear: t("clear"), undo: t("undo"), sizeLabel: t("size"), colorLabel: t("color"), colorNames: t("colorNames").split("|") }}
@@ -635,11 +706,26 @@ export function RoomPage() {
             onClear={() => user && void sendCanvasEvent({ event: "clear", userId: user.id })}
           />
         </main>
-        <aside className="game-chat" aria-label={isDrawer ? t("chat") : t("guessWord")}>
-          <header className="game-panel-title"><span>{isDrawer ? t("chat") : t("guessWord")}</span><small>{isDrawer ? t("drawingMode") : t("hint")}</small></header>
-          <div className="message-list" data-testid="game-messages">{messages.map((message) => <p className={message.is_correct ? "correct" : ""} data-message-code={message.content} key={message.id}><strong>{message.user_id ? profiles[message.user_id]?.nickname ?? t("system") : t("system")}</strong><span>{displayMessage(message.content, t)}</span></p>)}</div>
-          <form className="chat-form" onSubmit={submit}><input className="input" value={input} maxLength={240} disabled={!round || round.status !== "drawing"} onChange={(event) => setInput(event.target.value)} placeholder={isDrawer ? t("chatPlaceholder") : isKoreanMode ? t("answerInKorean") : t("guessPlaceholder")} /><button className="btn btn-primary" type="submit" disabled={busy}><Send size={16} /></button></form>
-        </aside>
+        <ChatPanel
+          answerDisabled={!round || round.status !== "drawing"}
+          answerPlaceholder={isKoreanMode ? t("answerInputKoreanPlaceholder") : t("guessPlaceholder")}
+          busy={busy}
+          currentDrawerId={room.current_drawer_id}
+          currentUserId={user?.id}
+          correctScore={correctScore}
+          formatMessage={(message) => displayMessage(message, t)}
+          hostId={room.host_id}
+          language={language}
+          members={members}
+          messageTestId="game-messages"
+          messages={messages}
+          onSendChat={sendChatContent}
+          onSubmitAnswer={submitGuessContent}
+          profiles={profiles}
+          showAnswerTab={!isDrawer}
+          t={t}
+          variant="game"
+        />
         {localizedHint ? <LocalizedLearningHint hint={localizedHint} /> : null}
       </div>
       {error ? <p className="error game-error" role="alert">{error}</p> : null}

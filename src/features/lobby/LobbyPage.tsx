@@ -8,11 +8,14 @@ import { ModePreviewArt } from "../../components/game/ModePreviewArt";
 import { createLobbyPresenceChannel, type LobbyInvite } from "../../lib/realtime";
 import { createRoom, getMyActiveRoom, joinRoomByCode, listPublicRooms } from "../../lib/supabase/api";
 import { useI18n } from "../../lib/i18n";
-import type { GameMode, PublicRoom, RoomState } from "../../types/domain";
+import type { PublicRoom, RoomState } from "../../types/domain";
 import type { AppLanguage } from "../../utils/language";
 import { NumericField } from "../../components/NumericField";
 import { numericRangeError } from "../../utils/numericInput";
 import { EmptyState } from "../../components/EmptyState";
+import { MODE_REGISTRY } from "../modes/modeRegistry";
+import { getModeCopy } from "../modes/modeCopy";
+import { getMaintenanceCopy } from "../modes/ModeMaintenancePage";
 
 function actionError(message: string, t: (key: string) => string) {
   const value = message.toUpperCase();
@@ -29,7 +32,8 @@ function actionError(message: string, t: (key: string) => string) {
 
 export function LobbyPage() {
   const { state, profile, user } = useAuth();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const modeCopy = getModeCopy(language);
   const navigate = useNavigate();
   const [rooms, setRooms] = useState<PublicRoom[]>([]);
   const [listState, setListState] = useState<"loading" | "success" | "empty" | "error">("loading");
@@ -38,13 +42,14 @@ export function LobbyPage() {
   const [maxPlayersInput, setMaxPlayersInput] = useState("2");
   const [roundsTotalInput, setRoundsTotalInput] = useState("2");
   const [roundSecondsInput, setRoundSecondsInput] = useState("60");
-  const [gameMode, setGameMode] = useState<GameMode>("classic");
   const [joinCode, setJoinCode] = useState("");
   const [joinPassword, setJoinPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [incomingInvite, setIncomingInvite] = useState<LobbyInvite | null>(null);
   const [activeRoom, setActiveRoom] = useState<RoomState | null>(null);
+  const [showTeamRelayInfo, setShowTeamRelayInfo] = useState(false);
+  const [showMaintenance, setShowMaintenance] = useState<"korean_learning" | "korean_challenge" | null>(null);
   const maxPlayersRef = useRef<HTMLInputElement>(null);
   const roundsRef = useRef<HTMLInputElement>(null);
   const roundSecondsRef = useRef<HTMLInputElement>(null);
@@ -61,8 +66,12 @@ export function LobbyPage() {
       setListState("error");
       return;
     }
-    setRooms(result.data);
-    setListState(result.data.length === 0 ? "empty" : "success");
+    // The room browser only exposes the validated Classic room protocol.
+    // Learning and Challenge are independent routes; Team Relay is not
+    // launched until it has its own cooperative round contract.
+    const classicRooms = result.data.filter((room) => (room.game_mode ?? "classic") === "classic");
+    setRooms(classicRooms);
+    setListState(classicRooms.length === 0 ? "empty" : "success");
   }, []);
 
   useEffect(() => {
@@ -113,11 +122,19 @@ export function LobbyPage() {
     return state === "ready";
   };
 
-  const openCreateFor = (mode: GameMode) => {
+  const openClassicCreate = () => {
     if (!requireReady()) return;
-    setGameMode(mode);
-    if (mode === "team") setMaxPlayersInput("4");
     setShowCreate(true);
+  };
+
+  const openIndependentMode = (mode: "korean_learning" | "korean_challenge") => {
+    if (!requireReady()) return;
+    const definition = MODE_REGISTRY[mode];
+    if (definition.availability === "available" || definition.availability === "alpha") {
+      navigate(definition.route);
+      return;
+    }
+    setShowMaintenance(mode);
   };
 
   const resumeActiveRoom = async () => {
@@ -134,7 +151,7 @@ export function LobbyPage() {
     event.preventDefault();
     if (!requireReady()) return;
     const invalidFields = [
-      { invalid: gameMode === "team" ? maxPlayersInput !== "4" : numericRangeError(maxPlayersInput, 2, 8), ref: maxPlayersRef },
+      { invalid: numericRangeError(maxPlayersInput, 2, 8), ref: maxPlayersRef },
       { invalid: numericRangeError(roundsTotalInput, 1, 20), ref: roundsRef },
       { invalid: numericRangeError(roundSecondsInput, 30, 600), ref: roundSecondsRef },
     ];
@@ -149,17 +166,17 @@ export function LobbyPage() {
     const result = await createRoom({
       name: roomName.trim(),
       visibility: "public",
-      maxPlayers: gameMode === "team" ? 4 : Number(maxPlayersInput),
+      maxPlayers: Number(maxPlayersInput),
       roundsTotal: Number(roundsTotalInput),
       roundSeconds: Number(roundSecondsInput),
       category: "all",
-      language: gameMode === "classic" || gameMode === "team" ? "global" : "ko",
+      language: "global",
       region: "global",
       quickMatch: false,
-      gameMode,
-      learningLevel: gameMode === "classic" || gameMode === "team" ? null : "beginner",
-      allowTranslationAnswer: gameMode !== "classic" && gameMode !== "team",
-      hintMode: gameMode === "korean_challenge" ? "minimal" : "progressive",
+      gameMode: MODE_REGISTRY.classic.roomGameMode ?? "classic",
+      learningLevel: null,
+      allowTranslationAnswer: false,
+      hintMode: "progressive",
     });
     setBusy(false);
     if (result.error || !result.data) {
@@ -216,7 +233,7 @@ export function LobbyPage() {
         <div className="lobby-actions">
           {state === "authenticatedWithoutProfile" ? <Link className="btn btn-primary" to="/profile">{t("completeProfile")}</Link> : null}
           {state === "anonymous" ? <Link className="btn btn-primary" to="/login">{t("login")}</Link> : null}
-          <button className="btn btn-primary" type="button" disabled={state !== "ready"} onClick={() => openCreateFor("classic")}>
+          <button className="btn btn-primary" type="button" disabled={state !== "ready"} onClick={openClassicCreate}>
             <Plus size={17} />{t("createRoom")}
           </button>
           {state === "ready" ? <Link className="btn btn-coral" to="/practice"><Paintbrush size={17} />{t("startSoloPractice")}</Link> : null}
@@ -238,7 +255,7 @@ export function LobbyPage() {
           <h2>{t("quickStart")}</h2>
           <p>{t("quickStartDescription")}</p>
           <div className="quick-hero-actions">
-            <button className="btn btn-coral" type="button" disabled={state !== "ready"} onClick={() => openCreateFor("classic")}>
+            <button className="btn btn-coral" type="button" disabled={state !== "ready"} onClick={openClassicCreate}>
               <Gamepad2 size={19} />{t("quickStart")}
             </button>
             <a className="btn btn-glass" href="#room-browser"><Users size={18} />{t("findYourRoom")}</a>
@@ -258,27 +275,27 @@ export function LobbyPage() {
 
       <section className="lobby-mode-section">
         <div className="section-heading"><div><span className="eyebrow">{t("playMode")}</span><h2>{t("chooseMode")}</h2></div></div>
-        <article className="mode-card mode-classic mode-card-interactive" role="button" tabIndex={0} onClick={() => openCreateFor("classic")} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openCreateFor("classic"); } }}>
+        <article className="mode-card mode-classic mode-card-interactive" role="button" tabIndex={0} onClick={openClassicCreate} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openClassicCreate(); } }}>
           <ModePreviewArt variant="classic" />
           <div><span className="status-pill">{t("available")}</span><h3>{t("modeClassic")}</h3><p>{t("simpleDrawAndGuess")}</p></div>
           <div className="mode-facts"><span><Users size={14} />2–8</span><span><Languages size={14} />{t("global")}</span></div>
-          <span className="btn mode-play-button" aria-hidden="true">{t("playNow")}</span>
+          <span className="btn mode-play-button" aria-hidden="true">{t("createRoom")}</span>
         </article>
         <article className="mode-card mode-learning">
           <ModePreviewArt variant="learning" />
-          <div><span className="status-pill">{t("available")}</span><h3>{t("koreanLearningMode")}</h3><p>{t("koreanLearningModeHint")}</p></div>
-          <button className="btn" type="button" disabled={state !== "ready"} onClick={() => openCreateFor("korean_learning")}>{t("playNow")}</button>
+          <div><span className="status-pill">{MODE_REGISTRY.korean_learning.availability === "alpha" ? "ALPHA" : getMaintenanceCopy(language, "korean_learning").eyebrow}</span><h3>{t("koreanLearningMode")}</h3><p>{modeCopy.learning.description}</p></div>
+          <button className="btn btn-primary" type="button" disabled={state !== "ready"} onClick={() => openIndependentMode("korean_learning")}>{MODE_REGISTRY.korean_learning.availability === "alpha" ? modeCopy.learning.start : getMaintenanceCopy(language, "korean_learning").title}</button>
         </article>
         <article className="mode-card mode-challenge">
           <ModePreviewArt variant="challenge" />
-          <div><span className="status-pill">{t("available")}</span><h3>{t("koreanChallengeMode")}</h3><p>{t("koreanChallengeModeHint")}</p></div>
-          <button className="btn" type="button" disabled={state !== "ready"} onClick={() => openCreateFor("korean_challenge")}>{t("playNow")}</button>
+          <div><span className="status-pill">{getMaintenanceCopy(language, "korean_challenge").eyebrow}</span><h3>{t("koreanChallengeMode")}</h3><p>{modeCopy.challenge.description}</p></div>
+          <button className="btn btn-ghost" type="button" disabled={state !== "ready"} onClick={() => openIndependentMode("korean_challenge")}>{getMaintenanceCopy(language, "korean_challenge").title}</button>
         </article>
-        <article className="mode-card mode-team mode-card-interactive" role="button" tabIndex={0} onClick={() => openCreateFor("team")} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openCreateFor("team"); } }}>
+        <article className="mode-card mode-team" aria-label={modeCopy.team.ready}>
           <ModePreviewArt variant="classic" />
-          <div><span className="status-pill">2v2</span><h3>{t("modeTeam")}</h3><p>{t("teamMode2v2Hint")}</p></div>
+          <div><span className="status-pill">{modeCopy.team.ready}</span><h3>{modeCopy.team.title}</h3><p>{modeCopy.team.description}</p></div>
           <div className="mode-facts"><span><Users size={14} />4</span><span><Languages size={14} />{t("global")}</span></div>
-          <span className="btn mode-play-button" aria-hidden="true">{t("playNow")}</span>
+          <button className="btn btn-ghost" type="button" onClick={() => setShowTeamRelayInfo(true)}>{modeCopy.team.ready}</button>
         </article>
         {state === "ready" ? (
           <article className="mode-card mode-practice">
@@ -288,6 +305,7 @@ export function LobbyPage() {
           </article>
         ) : null}
       </section>
+      {showMaintenance ? <div className="modal-backdrop" role="presentation"><section className="modal mode-maintenance-modal" role="dialog" aria-modal="true" aria-labelledby="mode-maintenance-title"><button className="icon-button modal-close" type="button" aria-label={t("close")} onClick={() => setShowMaintenance(null)}>&times;</button><span className="eyebrow">{getMaintenanceCopy(language, showMaintenance).eyebrow}</span><h2 id="mode-maintenance-title">{getMaintenanceCopy(language, showMaintenance).title}</h2><p>{getMaintenanceCopy(language, showMaintenance).message}</p><button className="btn btn-primary" type="button" onClick={() => setShowMaintenance(null)}>{t("close")}</button></section></div> : null}
 
       <section className="join-code card">
         <h2>{t("joinByCode")}</h2>
@@ -305,7 +323,7 @@ export function LobbyPage() {
         </div>
         {listState === "loading" ? <p className="status-card">{t("loading")}</p> : null}
         {listState === "error" ? <p className="error" role="alert">{t("roomListLoadError")}</p> : null}
-        {listState === "empty" ? <EmptyState icon={<Sparkles />} title={t("noPublicRooms")} body={t("noRoomsDesc")} action={state === "ready" ? <button className="btn btn-primary" type="button" onClick={() => openCreateFor("classic")}>{t("createRoom")}</button> : undefined} /> : null}
+        {listState === "empty" ? <EmptyState icon={<Sparkles />} title={t("noPublicRooms")} body={t("noRoomsDesc")} action={state === "ready" ? <button className="btn btn-primary" type="button" onClick={openClassicCreate}>{t("createRoom")}</button> : undefined} /> : null}
         {listState === "success" ? (
           <div className="phase-a-room-grid">
             {rooms.map((room) => (
@@ -351,10 +369,9 @@ export function LobbyPage() {
         <div className="modal-backdrop" role="presentation">
           <form className="modal card create-room-form" data-testid="create-room-modal" onSubmit={onCreate}>
             <div className="section-heading"><h2>{t("createRoom")}</h2><button className="btn btn-ghost" type="button" onClick={() => setShowCreate(false)}>{t("close")}</button></div>
-            <label className="field"><span>{t("gameMode")}</span><select className="input" value={gameMode} onChange={(event) => { const nextMode = event.target.value as GameMode; setGameMode(nextMode); if (nextMode === "team") setMaxPlayersInput("4"); }}><option value="classic">{t("classicMode")}</option><option value="team">{t("modeTeam")} (2v2)</option><option value="korean_learning">{t("koreanLearningMode")}</option><option value="korean_challenge">{t("koreanChallengeMode")}</option></select></label>
-            {gameMode === "team" ? <p className="mode-answer-policy"><strong>2v2:</strong> {t("teamMode2v2Hint")}</p> : gameMode !== "classic" ? <p className="mode-answer-policy"><strong>{t("answerLanguage")}:</strong> {t("korean")} · {t(gameMode === "korean_challenge" ? "challengeHintPolicy" : "learningAnswerPolicy")}</p> : null}
+            <p className="mode-answer-policy"><strong>{t("classicMode")}</strong> · {t("simpleDrawAndGuess")}</p>
             <label className="field"><span>{t("roomName")}</span><input className="input" required minLength={2} maxLength={40} value={roomName} onChange={(event) => setRoomName(event.target.value)} /></label>
-            {gameMode === "team" ? <label className="field"><span>{t("maxPlayers")}</span><input ref={maxPlayersRef} className="input" value="4 (2v2)" readOnly /><small>{t("teamMode2v2Hint")}</small></label> : <NumericField ref={maxPlayersRef} label={t("maxPlayers")} value={maxPlayersInput} minimum={2} maximum={8} fallback={2} errorText={t("maxPlayersRange")} onChange={setMaxPlayersInput} />}
+            <NumericField ref={maxPlayersRef} label={t("maxPlayers")} value={maxPlayersInput} minimum={2} maximum={8} fallback={2} errorText={t("maxPlayersRange")} onChange={setMaxPlayersInput} />
             <NumericField ref={roundsRef} label={t("rounds")} value={roundsTotalInput} minimum={1} maximum={20} fallback={2} errorText={t("roundsRange")} onChange={setRoundsTotalInput} />
             <NumericField ref={roundSecondsRef} label={t("roundTime")} value={roundSecondsInput} minimum={30} maximum={600} fallback={60} errorText={t("roundTimeRange")} onChange={setRoundSecondsInput} />
             {error ? <p className="error" role="alert">{error}</p> : null}
@@ -364,6 +381,7 @@ export function LobbyPage() {
         </div>
       ) : null}
       {!showCreate && error ? <p className="error" role="alert">{error}</p> : null}
+      {showTeamRelayInfo ? <div className="modal-backdrop" role="presentation" onClick={() => setShowTeamRelayInfo(false)}><section className="modal card team-relay-modal" role="dialog" aria-modal="true" aria-label={modeCopy.team.title} onClick={(event) => event.stopPropagation()}><span className="status-pill">{modeCopy.team.ready}</span><h2>{modeCopy.team.title}</h2><p>{modeCopy.team.description}</p><p>{modeCopy.team.relayExample}</p><button className="btn btn-primary" type="button" onClick={() => setShowTeamRelayInfo(false)}>{t("close")}</button></section></div> : null}
     </section>
   );
 }

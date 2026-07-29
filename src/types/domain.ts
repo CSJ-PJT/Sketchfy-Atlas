@@ -197,6 +197,61 @@ export type PracticeWord = {
   ui_locale: string;
 };
 
+/** A reviewed, sense-specific word returned only by the independent lesson RPC. */
+export type LearningSessionWord = {
+  word_id: number;
+  word_ko: string;
+  support_locale: string;
+  support_meaning: string;
+  support_definition: string;
+  localized_example: string;
+  korean_romanization: string;
+  localized_reading: string | null;
+  category: string;
+  part_of_speech: string;
+  syllable_count: number;
+  initial_consonants: string | null;
+  example_ko: string;
+  is_review: boolean;
+  next_review_at: string | null;
+};
+
+/** Each row is bound to the same server-issued, expiring lesson session. */
+export type LearningSessionStartWord = LearningSessionWord & {
+  session_id: string;
+};
+
+export type LearningAttempt = {
+  word_id: number;
+  activity_type: "meaning" | "syllables" | "typing" | "sentence";
+  answer: string;
+  hint_stage: number;
+  response_ms: number;
+  revealed: boolean;
+};
+
+export type LearningSessionCompletion = {
+  completed_activities: number;
+  correct_activities: number;
+  incorrect_activities: number;
+  hinted_activities: number;
+  unique_words: number;
+  remembered_word_ids: number[];
+  review_word_ids: number[];
+};
+
+export type LearningReviewWord = {
+  word_id: number;
+  word_ko: string;
+  support_meaning: string;
+  support_definition: string;
+  localized_example: string;
+  korean_romanization: string;
+  next_review_at: string;
+  category: string;
+  is_due: boolean;
+};
+
 export type LocalizedLearningHint = {
   stage: number;
   ui_locale: string;

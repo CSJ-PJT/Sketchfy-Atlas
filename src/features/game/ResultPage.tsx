@@ -2,7 +2,7 @@ import { Award, BookOpen, CheckCircle2, Crown, Home, Medal, Paintbrush, Sparkles
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Avatar } from "../../components/game/Avatar";
-import { getCurrentRound, getGameResult, getLocalizedRoundSummary, getRoom, getTeamResult, leaveRoom, type GameResultRow } from "../../lib/supabase/api";
+import { getCurrentRound, getGameResult, getLocalizedRoundSummary, getRoom, getTeamResult, type GameResultRow } from "../../lib/supabase/api";
 import { useI18n } from "../../lib/i18n";
 import type { LocalizedRoundSummary } from "../../types/domain";
 
@@ -183,7 +183,10 @@ export function ResultPage() {
             className="btn btn-primary"
             data-testid="result-return-lobby"
             type="button"
-            onClick={() => void leaveRoom(roomId).then(() => navigate("/lobby", { replace: true }))}
+            // Returning to the lobby is navigation, not a leave action.  Keep
+            // every participant attached to the finished room so its roster
+            // and full session transcript remain available to the group.
+            onClick={() => navigate("/lobby", { replace: true })}
           >
             <Home size={17} />{t("goLobby")}
           </button>

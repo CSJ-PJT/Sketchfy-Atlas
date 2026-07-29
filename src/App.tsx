@@ -17,6 +17,8 @@ const ProfilePage = lazy(() => import("./features/profile/ProfilePage").then((mo
 const RoomPage = lazy(() => import("./features/room/RoomPage").then((module) => ({ default: module.RoomPage })));
 const ResultPage = lazy(() => import("./features/game/ResultPage").then((module) => ({ default: module.ResultPage })));
 const SoloPracticePage = lazy(() => import("./features/practice/SoloPracticePage").then((module) => ({ default: module.SoloPracticePage })));
+const LearningPage = lazy(() => import("./features/learning/LearningPage").then((module) => ({ default: module.LearningPage })));
+const ChallengePage = lazy(() => import("./features/challenge/ChallengePage").then((module) => ({ default: module.ChallengePage })));
 const MissingConfigPage = lazy(() => import("./routes/MissingConfigPage").then((module) => ({ default: module.MissingConfigPage })));
 const NotFoundPage = lazy(() => import("./routes/NotFoundPage").then((module) => ({ default: module.NotFoundPage })));
 
@@ -41,6 +43,8 @@ export default function App() {
           <Route path="/profile" element={<ProtectedRoute requireProfile={false}><ProfilePage /></ProtectedRoute>} />
           <Route path="/room/:roomId" element={<ProtectedRoute><RoomPage /></ProtectedRoute>} />
           <Route path="/practice" element={<ProtectedRoute><SoloPracticePage /></ProtectedRoute>} />
+          <Route path="/learning" element={<ProtectedRoute><LearningPage /></ProtectedRoute>} />
+          <Route path="/challenge" element={<ProtectedRoute><ChallengePage /></ProtectedRoute>} />
           <Route path="/result/:roomId" element={<ProtectedRoute><ResultPage /></ProtectedRoute>} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

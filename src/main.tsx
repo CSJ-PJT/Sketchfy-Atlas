@@ -11,6 +11,7 @@ import './styles/global.css';
 import './styles/tokens.css';
 import './styles/game-theme.css';
 import './styles/prototype-ui.css';
+import './styles/chat-ui.css';
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>

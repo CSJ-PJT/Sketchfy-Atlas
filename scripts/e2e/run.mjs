@@ -99,8 +99,10 @@ async function main() {
       });
       process.stdout.write(`${phase === "phase-b" ? "Phase B" : "Phase A"} browser E2E ${report.status}; ${report.steps.length} recorded steps.\n`);
     }
-    const localizedReport = await runLocalizedLearningBrowser(session, created.admin);
-    process.stdout.write(`Localized Korean learning E2E ${localizedReport.status}; ${localizedReport.steps.length} recorded steps.\n`);
+    if (phase === "localized") {
+      const localizedReport = await runLocalizedLearningBrowser(session, created.admin);
+      process.stdout.write(`Localized Korean learning E2E ${localizedReport.status}; ${localizedReport.steps.length} recorded steps.\n`);
+    }
   } catch (error) {
     primaryError = error;
     process.stderr.write(`${phase === "localized" ? "Localized" : phase === "phase-b" ? "Phase B" : "Phase A"} browser E2E failed: ${error.message}\n`);
