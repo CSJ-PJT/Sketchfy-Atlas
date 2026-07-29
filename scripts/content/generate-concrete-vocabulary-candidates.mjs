@@ -9,11 +9,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const manifestPath = path.join(root, "artifacts", "vocabulary", "vocabulary-2000-candidate-manifest.json");
+const vocabularyLabel = process.env.SKETCHFY_VOCABULARY_LABEL ?? "2000";
+const manifestPath = path.join(root, "artifacts", "vocabulary", `vocabulary-${vocabularyLabel}-candidate-manifest.json`);
 const openAiPath = process.env.SKETCHFY_OPENAI_INFO_PATH;
 const target = Number(process.env.SKETCHFY_CONCRETE_CANDIDATE_TARGET ?? 1400);
 const supplementalOnly = process.argv.includes("--supplemental");
 const rareOnly = process.argv.includes("--rare");
+const extendedOnly = process.argv.includes("--extended");
+const curatedOnly = process.argv.includes("--curated");
 
 if (!openAiPath) throw new Error("CONCRETE_VOCABULARY_OPENAI_INFO_PATH_REQUIRED");
 if (!Number.isInteger(target) || target < 1 || target > 2500) throw new Error("CONCRETE_VOCABULARY_TARGET_INVALID");
@@ -128,6 +131,55 @@ const rareTaxonomies = [
   "recognizable astronomy, spaceflight and planetarium objects",
 ];
 
+const extendedTaxonomies = [
+  "recognizable hand tools for woodworking, plumbing, painting and repair",
+  "recognizable nuts, seeds, grains, beans and dried food ingredients",
+  "recognizable Korean street-food, bakery and convenience-store food",
+  "recognizable soup, stew, noodle and rice-dish ingredients",
+  "recognizable fishing, diving, sailing and river-recreation equipment",
+  "recognizable telescope, microscope, laboratory and classroom equipment",
+  "recognizable dental, pharmacy, hospital and first-aid objects",
+  "recognizable firefighter, police, rescue and construction safety gear",
+  "recognizable camera, video, audio and lighting equipment",
+  "recognizable printing, paper-craft, drawing and calligraphy supplies",
+  "recognizable sewing, embroidery, weaving and leather-craft supplies",
+  "recognizable gardening pots, seeds, soil, watering and pruning tools",
+  "recognizable farm crops, orchard fruit and greenhouse equipment",
+  "recognizable beach shells, seaweed, coral and coastal recreation objects",
+  "recognizable snow, rain, wind, cloud and weather-observation objects",
+  "recognizable mountain hiking, climbing, camping and picnic equipment",
+  "recognizable train station, airport terminal, harbor and ticketing objects",
+  "recognizable bicycle, motorcycle, car and road-maintenance accessories",
+  "recognizable kitchen storage, fermentation and food-preservation objects",
+  "recognizable laundry, closet, shoe-care and household-cleaning objects",
+  "recognizable bedroom, nursery, pet-care and home-safety objects",
+  "recognizable playground, amusement park, circus and festival objects",
+  "recognizable board-game, card-game, puzzle and arcade objects",
+  "recognizable orchestra, band, theater and stage-performance objects",
+  "recognizable martial-art, racquet-sport, ball-sport and gym equipment",
+  "recognizable winter-sport, skating, skiing and sledding equipment",
+  "recognizable Korean traditional instruments, clothing and folk-play objects",
+  "recognizable temple, palace, village and museum landmark objects",
+  "recognizable flowers, leaves, mushrooms, stones and forest materials",
+  "recognizable reptiles, amphibians, birds, insects and small sea animals",
+];
+
+// A deliberately compact final pool for filling the remaining 3,000-word
+// capacity without reusing Japanese display translations already active in
+// Classic. The same independent localization review is still mandatory.
+const curatedTaxonomies = [
+  "common postal, parcel-delivery and stationery objects",
+  "common first-aid, clinic and pharmacy objects",
+  "common measuring, navigation and science-class objects",
+  "common fire-safety, traffic-safety and emergency objects",
+  "common home electrical, battery and charging objects",
+  "common garden, flower-arranging and plant-care objects",
+  "common bakery, coffee-shop and ice-cream-shop objects",
+  "common workshop, garage and bicycle-repair objects",
+  "common theater, photo-studio and stage-lighting objects",
+  "common aquarium, pet-shop and animal-care objects",
+];
+
 async function requestWords(apiKey, taxonomy) {
   const system = "Return JSON only. You curate a Korean draw-and-guess game. Generate exactly 30 unique common Korean concrete-noun dictionary headwords for the requested taxonomy. Every word must be a familiar standalone Korean noun of 1 to 8 Hangul syllables, visually drawable in 60 seconds, understandable to beginners, and unambiguous. Do not create compound parts, modifier phrases, variants, product names, or invented nouns (for example, do not produce 'broom holder', 'book spine sticker', or a noun plus a color/material). Exclude abstract concepts, actions, grammar, dates, directions, people names, brands, slurs, duplicates, and words that need a sentence to identify their meaning. Return {\\\"words\\\":[\\\"...\\\"]}.";
   let lastError = null;
@@ -165,7 +217,7 @@ if (!apiKey) throw new Error("CONCRETE_VOCABULARY_OPENAI_KEY_UNAVAILABLE");
 
 const known = new Set(manifest.candidates.map((candidate) => String(candidate.word_ko).normalize("NFC")));
 const generated = [];
-const selectedTaxonomies = rareOnly ? rareTaxonomies : supplementalOnly ? supplementalTaxonomies : taxonomies;
+const selectedTaxonomies = curatedOnly ? curatedTaxonomies : extendedOnly ? extendedTaxonomies : rareOnly ? rareTaxonomies : supplementalOnly ? supplementalTaxonomies : taxonomies;
 for (let index = 0; index < selectedTaxonomies.length && generated.length < target; index += 5) {
   const batch = selectedTaxonomies.slice(index, index + 5);
   const result = await Promise.all(batch.map((taxonomy) => requestWords(apiKey, taxonomy)));

@@ -11,9 +11,10 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const directory = path.join(root, "artifacts", "vocabulary");
-const manifestPath = path.join(directory, "vocabulary-2000-candidate-manifest.json");
-const reviewPath = path.join(directory, "vocabulary-2000-localization-review.json");
-const outputPath = path.join(directory, "vocabulary-2000-promotion-selection.json");
+const vocabularyLabel = process.env.SKETCHFY_VOCABULARY_LABEL ?? "2000";
+const manifestPath = path.join(directory, `vocabulary-${vocabularyLabel}-candidate-manifest.json`);
+const reviewPath = path.join(directory, `vocabulary-${vocabularyLabel}-localization-review.json`);
+const outputPath = path.join(directory, `vocabulary-${vocabularyLabel}-promotion-selection.json`);
 const target = Number(process.env.SKETCHFY_LIVE_VOCABULARY_TARGET ?? 2000);
 const minimumDrawability = Number(process.env.SKETCHFY_MIN_DRAWABILITY_FOR_PROMOTION ?? 3);
 const supabasePath = process.env.SKETCHFY_SUPABASE_INFO_PATH;
@@ -51,23 +52,37 @@ function generatedHeadword(candidate) {
     && !prefixes.some((prefix) => word.startsWith(prefix));
 }
 
+async function allRows(url, serviceKey, endpoint) {
+  const rows = [];
+  for (let start = 0; ; start += 1000) {
+    const response = await fetch(`${url}/rest/v1/${endpoint}`, {
+      headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}`, Range: `${start}-${start + 999}` },
+    });
+    if (!response.ok) throw new Error(`VOCABULARY_SELECTION_DATABASE_${response.status}`);
+    const page = await response.json();
+    rows.push(...page);
+    if (page.length < 1000) return rows;
+  }
+}
+
 async function catalogWords() {
   const raw = await readFile(supabasePath, "utf8");
   const url = setting(raw, ["SUPABASE_URL"]);
   const serviceKey = setting(raw, ["SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY", "service_role", "Service role key", "Secret key"]);
   if (!url || !serviceKey) throw new Error("VOCABULARY_SELECTION_CONFIGURATION_UNAVAILABLE");
-  const response = await fetch(`${url}/rest/v1/sketchfy_words?select=id,word_ko,word_en,enabled&order=id.asc`, {
-    headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}` },
-  });
-  if (!response.ok) throw new Error(`VOCABULARY_SELECTION_DATABASE_${response.status}`);
-  return response.json();
+  const [words, translations] = await Promise.all([
+    allRows(url, serviceKey, "sketchfy_words?select=id,word_ko,word_en,enabled&order=id.asc"),
+    allRows(url, serviceKey, "sketchfy_word_translations?select=word_id,locale,translation_text&order=word_id.asc"),
+  ]);
+  return { words, translations };
 }
 
-const [manifest, review, catalog] = await Promise.all([
+const [manifest, review, catalogResponse] = await Promise.all([
   readFile(manifestPath, "utf8").then(JSON.parse),
   readFile(reviewPath, "utf8").then(JSON.parse),
   catalogWords(),
 ]);
+const { words: catalog, translations: catalogTranslations } = catalogResponse;
 const live = catalog.filter((word) => word.enabled === true);
 const needed = target - live.length;
 if (needed < 0) throw new Error(`VOCABULARY_SELECTION_TARGET_BELOW_CURRENT:${live.length}`);
@@ -77,6 +92,10 @@ const normalizeEnglish = (value) => String(value ?? "").normalize("NFC").trim().
 const normalizeLocale = (value, locale) => String(value ?? "").normalize("NFC").trim().toLocaleLowerCase(locale).replace(/\s+/gu, " ");
 const englishOwner = new Map(catalog.filter((word) => word.word_en).map((word) => [normalizeEnglish(word.word_en), Number(word.id)]));
 const localeOwner = new Map(["ja", "zh-CN", "es"].map((locale) => [locale, new Map()]));
+for (const translation of catalogTranslations) {
+  if (!localeOwner.has(translation.locale) || !String(translation.translation_text ?? "").trim()) continue;
+  localeOwner.get(translation.locale).set(normalizeLocale(translation.translation_text, translation.locale), Number(translation.word_id));
+}
 const reviewedPool = review.reviewed
   .filter((item) => item.status === "reviewed" && item.drawability >= minimumDrawability && !item.ambiguous)
   .map((item) => ({ ...item, candidate: candidateById.get(item.candidateId) }))

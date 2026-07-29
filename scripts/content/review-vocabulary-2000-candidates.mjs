@@ -8,8 +8,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const candidatePath = path.join(root, "artifacts", "vocabulary", "vocabulary-2000-candidate-manifest.json");
-const outputPath = path.join(root, "artifacts", "vocabulary", "vocabulary-2000-localization-review.json");
+const vocabularyLabel = process.env.SKETCHFY_VOCABULARY_LABEL ?? "2000";
+const candidatePath = path.join(root, "artifacts", "vocabulary", `vocabulary-${vocabularyLabel}-candidate-manifest.json`);
+const outputPath = path.join(root, "artifacts", "vocabulary", `vocabulary-${vocabularyLabel}-localization-review.json`);
 const startArgument = process.argv.find((value) => value.startsWith("--start="));
 const limitArgument = process.argv.find((value) => value.startsWith("--limit="));
 const start = startArgument ? Number(startArgument.slice("--start=".length)) : 1;
