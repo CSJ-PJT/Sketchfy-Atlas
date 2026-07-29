@@ -19,7 +19,9 @@
         "content:curate": "node scripts/content/curate-playable-vocabulary.mjs",
         "content:localize:full": "node scripts/content/full-localization-audit.mjs",
         "content:verify-localization": "node scripts/content/verify-localization-quality.mjs",
+        "content:verify-2000": "node scripts/content/verify-vocabulary-2000-selection.mjs",
         "content:repair-localization": "node scripts/content/repair-localization-exceptions.mjs",
+        "content:audit:semantic": "node scripts/content/audit-live-vocabulary-translation-quality.mjs",
         "test:team-2v2": "node scripts/verify-team-2v2.mjs",
         "provision:bots": "node scripts/provision-sketchfy-bots.mjs",
         "build": "npm.cmd run typecheck && vite build"

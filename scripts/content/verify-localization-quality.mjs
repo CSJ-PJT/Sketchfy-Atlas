@@ -39,7 +39,9 @@ for (const word of words) {
   for (const entry of entries) {
     const text = String(entry.translation_text ?? "");
     if ((entry.locale === "ja" || entry.locale === "zh-CN") && /[가-힣]/.test(text)) targetScriptIssues.push({ word: word.word_ko, locale: entry.locale, reason: "hangul-in-target" });
-    if (entry.locale === "ja" && (!String(entry.reading ?? "").trim() || !/^[ぁ-ゖゝゞー\s]+$/.test(String(entry.reading)))) targetScriptIssues.push({ word: word.word_ko, locale: entry.locale, reason: "invalid-ja-reading" });
+    // Japanese readings may use hiragana or katakana: Korean proper names
+    // such as 江南 are conventionally rendered as カンナム.
+    if (entry.locale === "ja" && (!String(entry.reading ?? "").trim() || !/^[ぁ-ゖゝゞァ-ヺー\s]+$/.test(String(entry.reading)))) targetScriptIssues.push({ word: word.word_ko, locale: entry.locale, reason: "invalid-ja-reading" });
   }
 }
 const sampleWord = words.find((word) => word.word_ko === "돌멩이");
@@ -62,6 +64,7 @@ for (const locale of ["ko", "ja", "zh-CN", "es"]) {
 const report = {
   generatedAt: new Date().toISOString(),
   words: words.length,
+  activeWords: words.filter((word) => word.enabled).length,
   translationRows: rows.length,
   missingOrUnapprovedWordCount: missing.length,
   duplicateLocaleWordCount: duplicateLocale.length,
@@ -72,5 +75,5 @@ const report = {
 };
 await mkdir(path.join(root, "artifacts", "localization"), { recursive: true });
 await writeFile(path.join(root, "artifacts", "localization", "verification-report.json"), `${JSON.stringify(report, null, 2)}\n`, "utf8");
-process.stdout.write(`Localization verification: words=${report.words}, rows=${report.translationRows}, missing=${report.missingOrUnapprovedWordCount}, scriptIssues=${report.targetScriptIssueWordCount}, uiIssues=${report.ui.issueCount}, pebbleJa=${report.knownRegression.ja}.\n`);
-if (report.words !== 1000 || report.translationRows !== 5000 || report.missingOrUnapprovedWordCount || report.duplicateLocaleWordCount || report.targetScriptIssueWordCount || !report.knownRegression.fixed || report.ui.issueCount) process.exitCode = 1;
+process.stdout.write(`Localization verification: words=${report.words}, active=${report.activeWords}, rows=${report.translationRows}, missing=${report.missingOrUnapprovedWordCount}, scriptIssues=${report.targetScriptIssueWordCount}, uiIssues=${report.ui.issueCount}, pebbleJa=${report.knownRegression.ja}.\n`);
+if (report.words !== 2399 || report.activeWords !== 2000 || report.translationRows !== report.words * 5 || report.missingOrUnapprovedWordCount || report.duplicateLocaleWordCount || report.targetScriptIssueWordCount || !report.knownRegression.fixed || report.ui.issueCount) process.exitCode = 1;
