@@ -66,12 +66,12 @@ export function LobbyPage() {
       setListState("error");
       return;
     }
-    // The room browser only exposes the validated Classic room protocol.
-    // Learning and Challenge are independent routes; Team Relay is not
-    // launched until it has its own cooperative round contract.
-    const classicRooms = result.data.filter((room) => (room.game_mode ?? "classic") === "classic");
-    setRooms(classicRooms);
-    setListState(classicRooms.length === 0 ? "empty" : "success");
+    // Learning and Challenge are independent routes; only room-based modes
+    // belong in this browser. Initials race uses the same room membership
+    // contract, but never falls back to a drawing round.
+    const roomBasedModes = result.data.filter((room) => ["classic", "initial_quiz"].includes(room.game_mode ?? "classic"));
+    setRooms(roomBasedModes);
+    setListState(roomBasedModes.length === 0 ? "empty" : "success");
   }, []);
 
   useEffect(() => {
@@ -318,7 +318,7 @@ export function LobbyPage() {
 
       <section className="public-room-section card" id="room-browser">
         <div className="section-heading">
-          <div><span className="eyebrow">{t("classicMode")}</span><h2>{t("publicRooms")}</h2></div>
+          <div><span className="eyebrow">{t("gameMode")}</span><h2>{t("publicRooms")}</h2></div>
           <button className="btn btn-ghost" type="button" onClick={() => void loadRooms()}><RefreshCw size={16} />{t("refresh")}</button>
         </div>
         {listState === "loading" ? <p className="status-card">{t("loading")}</p> : null}
@@ -329,7 +329,7 @@ export function LobbyPage() {
             {rooms.map((room) => (
               <article className="room-card" data-testid="room-card" data-room-name={room.name} key={room.id}>
                 <div className="room-card-head">
-                  <div><span className="status-pill">{room.status === "waiting" ? t("waiting") : t("playing")}</span><h3>{room.name}</h3></div>
+                  <div><span className="status-pill">{room.status === "waiting" ? t("waiting") : t("playing")}</span><small className="room-mode-label">{room.game_mode === "initial_quiz" ? t("initialQuiz") : t("modeClassic")}</small><h3>{room.name}</h3></div>
                   {room.visibility === "private" ? <Lock size={17} /> : null}
                 </div>
                 <div className="room-host-row">

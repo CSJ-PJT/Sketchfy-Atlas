@@ -314,7 +314,7 @@ export function reopenRoom(roomId: string) {
   return supabase.rpc("sketchfy_reopen_room", { p_room_id: roomId }) as ApiResult<string>;
 }
 
-export function updateRoomSettings(roomId: string, settings: { name: string; maxPlayers: number; roundsTotal: number; roundSeconds: number; category: string }) {
+export function updateRoomSettings(roomId: string, settings: { name: string; maxPlayers: number; roundsTotal: number; roundSeconds: number; category: string; gameMode?: GameMode }) {
   return supabase.rpc("sketchfy_update_room_settings", {
     p_room_id: roomId,
     p_name: settings.name,
@@ -322,6 +322,7 @@ export function updateRoomSettings(roomId: string, settings: { name: string; max
     p_rounds_total: settings.roundsTotal,
     p_round_seconds: settings.roundSeconds,
     p_category: settings.category,
+    p_game_mode: settings.gameMode ?? null,
   }) as ApiResult<null>;
 }
 

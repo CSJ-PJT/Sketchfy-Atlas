@@ -31,7 +31,7 @@ import {
   updateRoomSettings,
 } from "../../lib/supabase/api";
 import { supabase } from "../../lib/supabase/client";
-import type { ChatMessage, CreateGuessResult, DrawerWordContext, InitialQuizState, LocalizedLearningHint as LocalizedHint, PointerEventData, RoomMember, RoomProfile, RoomState, RoundState } from "../../types/domain";
+import type { ChatMessage, CreateGuessResult, DrawerWordContext, GameMode, InitialQuizState, LocalizedLearningHint as LocalizedHint, PointerEventData, RoomMember, RoomProfile, RoomState, RoundState } from "../../types/domain";
 import { SketchCanvas, type SketchCanvasHandle } from "../canvas/SketchCanvas";
 import { canHostStartGame } from "../../utils/game";
 import type { AppLanguage } from "../../utils/language";
@@ -185,7 +185,15 @@ export function RoomPage() {
       setLoading(false);
       return;
     }
-    setRoom(roomResult.data);
+    // Expiring an initials-only match moves the room back to waiting inside
+    // sketchfy_get_initial_quiz. Refresh the room once so a client without a
+    // realtime tick never remains on the finished match screen.
+    let nextRoom = roomResult.data;
+    if (nextRoom.game_mode === "initial_quiz" && nextRoom.status === "playing" && initialQuizResult.data?.[0]?.status === "finished") {
+      const refreshedRoom = await getRoom(roomId);
+      if (!refreshedRoom.error && refreshedRoom.data) nextRoom = refreshedRoom.data;
+    }
+    setRoom(nextRoom);
     setMembers(nextMembers);
     setOnlineCount(nextMembers.length);
     setRound(roundResult.data ?? null);
@@ -523,7 +531,7 @@ export function RoomPage() {
     navigate("/lobby", { replace: true });
   };
 
-  const saveRoomSettings = async (settings: { name: string; maxPlayers: number; roundsTotal: number; roundSeconds: number; category: string }) => {
+  const saveRoomSettings = async (settings: { name: string; maxPlayers: number; roundsTotal: number; roundSeconds: number; category: string; gameMode: GameMode }) => {
     if (!room) return;
     setBusy(true);
     setError("");
@@ -738,6 +746,47 @@ export function RoomPage() {
     );
   }
 
+  if (room.status === "playing" && room.game_mode === "initial_quiz") {
+    return (
+      <section className="initial-quiz-game" data-testid="initial-quiz-game">
+        <header className="initial-quiz-game__hud">
+          <div><strong title={room.name}>{room.name}</strong><span>{t("initialQuiz")}</span></div>
+          <div className="initial-quiz-game__actions"><LanguageSelector compact /><button className="game-leave" type="button" aria-label={t("leave")} title={t("leave")} onClick={() => setLeaveConfirmOpen(true)}><DoorOpen size={18} /></button></div>
+        </header>
+        <div className="initial-quiz-game__layout">
+          <aside className="initial-quiz-game__scores" aria-label={t("score")}>
+            <h2>{t("score")}</h2>
+            {playerRows.map((member) => <div data-testid="score-row" data-player-name={member.profile?.nickname ?? ""} key={member.user_id}><Avatar seed={member.profile?.avatar_seed ?? member.user_id} size={34} label={member.profile?.nickname?.slice(0, 2) ?? "?"} /><span>{member.profile?.nickname ?? (member.is_bot ? t("practiceBot") : t("unknown"))}</span><strong>{member.score}</strong></div>)}
+          </aside>
+          <main className="initial-quiz-game__board">
+            <h1>{t("initialQuiz")}</h1>
+            {initialQuiz ? <InitialQuizPanel currentUserId={user?.id} onSubmit={submitInitialQuiz} quiz={initialQuiz} submitting={busy} t={t} /> : <p className="muted">{t("loading")}</p>}
+          </main>
+          <ChatPanel
+            answerDisabled
+            answerPlaceholder={t("guessPlaceholder")}
+            busy={busy}
+            currentDrawerId={null}
+            currentUserId={user?.id}
+            formatMessage={(message) => displayMessage(message, t)}
+            hostId={room.host_id}
+            language={language}
+            members={members}
+            messageTestId="initial-quiz-messages"
+            messages={messages}
+            onSendChat={sendChatContent}
+            profiles={profiles}
+            showAnswerTab={false}
+            t={t}
+            variant="game"
+          />
+        </div>
+        {error ? <p className="error game-error" role="alert">{error}</p> : null}
+        {leaveDialog}
+      </section>
+    );
+  }
+
   return (
       <section className="live-game" data-testid="live-game" data-game-role={isDrawer ? "drawer" : "guesser"}>
       <header className="game-hud">
@@ -747,7 +796,7 @@ export function RoomPage() {
           <div className={`timer ${secondsLeft <= 10 ? "urgent" : ""}`} aria-label={`${t("timer")}: ${secondsLeft}`}><Timer size={18} /><strong>{secondsLeft}</strong></div>
           {isHost && round?.status === "drawing" && !initialQuiz ? <button className="game-initial-quiz-button" type="button" disabled={busy} title={t("initialQuizStart")} onClick={() => void act(() => startInitialQuiz(room.id))}><Bolt size={17} /><span>{t("initialQuiz")}</span></button> : null}
           <LanguageSelector compact />
-          <button className="game-leave" type="button" aria-label={t("returnToLobby")} title={t("returnToLobby")} onClick={() => navigate("/lobby")}><DoorOpen size={18} /></button>
+          <button className="game-leave" type="button" aria-label={t("leave")} title={t("leave")} onClick={() => setLeaveConfirmOpen(true)}><DoorOpen size={18} /></button>
         </div>
       </header>
       <div className={`game-layout ${localizedHint ? "has-learning-hint" : ""}`}>
@@ -795,6 +844,7 @@ export function RoomPage() {
       </div>
       {initialQuiz && initialQuiz.status === "active" ? <InitialQuizPanel currentUserId={user?.id} onSubmit={submitInitialQuiz} quiz={initialQuiz} submitting={busy} t={t} /> : null}
       {error ? <p className="error game-error" role="alert">{error}</p> : null}
+      {leaveDialog}
     </section>
   );
 }

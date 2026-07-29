@@ -12,6 +12,7 @@ export type GameMode =
   | "phrase"
   | "korean_learning"
   | "korean_challenge"
+  | "initial_quiz"
   | "cooperative"
   | "daily_challenge";
 export type LearningLevel = "beginner" | "elementary" | "intermediate" | "advanced";

@@ -73,7 +73,7 @@ export interface Database {
           language: "ko" | "en" | "global";
           region: "asia" | "america" | "europe" | "global";
           quick_match: boolean;
-          game_mode: "classic" | "speed" | "team" | "relay" | "limited_draw" | "reverse_canvas" | "phrase" | "korean_learning" | "korean_challenge" | "cooperative" | "daily_challenge";
+          game_mode: "classic" | "speed" | "team" | "relay" | "limited_draw" | "reverse_canvas" | "phrase" | "korean_learning" | "korean_challenge" | "initial_quiz" | "cooperative" | "daily_challenge";
           learning_level: "beginner" | "elementary" | "intermediate" | "advanced" | null;
           allow_translation_answer: boolean;
           hint_mode: "progressive" | "immediate" | "minimal";
@@ -98,7 +98,7 @@ export interface Database {
           language?: "ko" | "en" | "global";
           region?: "asia" | "america" | "europe" | "global";
           quick_match?: boolean;
-          game_mode?: "classic" | "speed" | "team" | "relay" | "limited_draw" | "reverse_canvas" | "phrase" | "korean_learning" | "korean_challenge" | "cooperative" | "daily_challenge";
+          game_mode?: "classic" | "speed" | "team" | "relay" | "limited_draw" | "reverse_canvas" | "phrase" | "korean_learning" | "korean_challenge" | "initial_quiz" | "cooperative" | "daily_challenge";
           learning_level?: "beginner" | "elementary" | "intermediate" | "advanced" | null;
           allow_translation_answer?: boolean;
           hint_mode?: "progressive" | "immediate" | "minimal";
@@ -107,7 +107,7 @@ export interface Database {
         };
         Update: {
           status?: "waiting" | "playing" | "finished" | "closed";
-          game_mode?: "classic" | "speed" | "team" | "relay" | "limited_draw" | "reverse_canvas" | "phrase" | "korean_learning" | "korean_challenge" | "cooperative" | "daily_challenge";
+          game_mode?: "classic" | "speed" | "team" | "relay" | "limited_draw" | "reverse_canvas" | "phrase" | "korean_learning" | "korean_challenge" | "initial_quiz" | "cooperative" | "daily_challenge";
           learning_level?: "beginner" | "elementary" | "intermediate" | "advanced" | null;
           allow_translation_answer?: boolean;
           hint_mode?: "progressive" | "immediate" | "minimal";
@@ -404,7 +404,7 @@ export interface Database {
           host_nickname: string | null;
           participant_count: number;
           created_at: string;
-          game_mode?: "classic" | "speed" | "team" | "relay" | "limited_draw" | "reverse_canvas" | "phrase" | "korean_learning" | "korean_challenge" | "cooperative" | "daily_challenge";
+          game_mode?: "classic" | "speed" | "team" | "relay" | "limited_draw" | "reverse_canvas" | "phrase" | "korean_learning" | "korean_challenge" | "initial_quiz" | "cooperative" | "daily_challenge";
           learning_level?: "beginner" | "elementary" | "intermediate" | "advanced" | null;
           allow_translation_answer?: boolean;
           hint_mode?: "progressive" | "immediate" | "minimal";
@@ -445,7 +445,7 @@ export interface Database {
           host_nickname: string | null;
           participant_count: number;
           created_at: string;
-          game_mode: "classic" | "speed" | "team" | "relay" | "limited_draw" | "reverse_canvas" | "phrase" | "korean_learning" | "korean_challenge" | "cooperative" | "daily_challenge";
+          game_mode: "classic" | "speed" | "team" | "relay" | "limited_draw" | "reverse_canvas" | "phrase" | "korean_learning" | "korean_challenge" | "initial_quiz" | "cooperative" | "daily_challenge";
           learning_level: "beginner" | "elementary" | "intermediate" | "advanced" | null;
           allow_translation_answer: boolean;
           hint_mode: "progressive" | "immediate" | "minimal";
@@ -493,7 +493,7 @@ export interface Database {
           p_language?: "ko" | "en" | "global";
           p_region?: "asia" | "america" | "europe" | "global";
           p_quick_match?: boolean;
-          p_game_mode?: "classic" | "speed" | "team" | "relay" | "limited_draw" | "reverse_canvas" | "phrase" | "korean_learning" | "korean_challenge" | "cooperative" | "daily_challenge";
+          p_game_mode?: "classic" | "speed" | "team" | "relay" | "limited_draw" | "reverse_canvas" | "phrase" | "korean_learning" | "korean_challenge" | "initial_quiz" | "cooperative" | "daily_challenge";
           p_learning_level?: "beginner" | "elementary" | "intermediate" | "advanced" | null;
           p_allow_translation_answer?: boolean;
           p_hint_mode?: "progressive" | "immediate" | "minimal";
