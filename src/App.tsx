@@ -13,6 +13,11 @@ const ForgotPasswordPage = lazy(() => import("./features/auth/ForgotPasswordPage
 const UpdatePasswordPage = lazy(() => import("./features/auth/UpdatePasswordPage").then((module) => ({ default: module.UpdatePasswordPage })));
 const AuthCallbackPage = lazy(() => import("./features/auth/AuthCallbackPage").then((module) => ({ default: module.AuthCallbackPage })));
 const LobbyPage = lazy(() => import("./features/lobby/LobbyPage").then((module) => ({ default: module.LobbyPage })));
+const HomePage = lazy(() => import("./features/home/HomePage").then((module) => ({ default: module.HomePage })));
+const PlayCenterPage = lazy(() => import("./features/play/PlayCenterPage").then((module) => ({ default: module.PlayCenterPage })));
+const LearnCenterPage = lazy(() => import("./features/learn/LearnCenterPage").then((module) => ({ default: module.LearnCenterPage })));
+const AtlasExplorePage = lazy(() => import("./features/atlas/AtlasExplorePage").then((module) => ({ default: module.AtlasExplorePage })));
+const AtlasMissionPage = lazy(() => import("./features/atlas/AtlasExplorePage").then((module) => ({ default: module.AtlasMissionPage })));
 const ProfilePage = lazy(() => import("./features/profile/ProfilePage").then((module) => ({ default: module.ProfilePage })));
 const RoomPage = lazy(() => import("./features/room/RoomPage").then((module) => ({ default: module.RoomPage })));
 const ResultPage = lazy(() => import("./features/game/ResultPage").then((module) => ({ default: module.ResultPage })));
@@ -40,6 +45,11 @@ export default function App() {
           <Route path="/update-password" element={<UpdatePasswordPage />} />
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
           <Route path="/lobby" element={<LobbyPage />} />
+          <Route path="/home" element={<ProtectedRoute requireProfile={false}><HomePage /></ProtectedRoute>} />
+          <Route path="/play" element={<ProtectedRoute requireProfile={false}><PlayCenterPage /></ProtectedRoute>} />
+          <Route path="/learn" element={<ProtectedRoute requireProfile={false}><LearnCenterPage /></ProtectedRoute>} />
+          <Route path="/atlas" element={<ProtectedRoute requireProfile={false}><AtlasExplorePage /></ProtectedRoute>} />
+          <Route path="/atlas/:region" element={<ProtectedRoute requireProfile={false}><AtlasMissionPage /></ProtectedRoute>} />
           <Route path="/profile" element={<ProtectedRoute requireProfile={false}><ProfilePage /></ProtectedRoute>} />
           <Route path="/room/:roomId" element={<ProtectedRoute><RoomPage /></ProtectedRoute>} />
           <Route path="/practice" element={<ProtectedRoute><SoloPracticePage /></ProtectedRoute>} />
