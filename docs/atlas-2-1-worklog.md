@@ -11,19 +11,19 @@
 
 ## Gate 2
 
-- 로컬 foundation 예정. migration 적용 전에는 capability false로 노출하지 않는다.
+- 2026-07-30: normalized-pair friendship policy, invite policy unit tests, Social unavailable state, and a non-applied Social migration draft were added.
 
 ## Gate 3
 
-- internal alpha foundation 예정. 공개 플레이는 금지한다.
+- 2026-07-30: deterministic 3–8 player ring assignment and Relay RLS foundation draft were added. Public gameplay remains unavailable.
 
 ## Gate 4
 
-- Listening/Weekly local foundation 예정. 장기 persistence는 migration 적용 후 검증한다.
+- 2026-07-30: local 60-second Listening Sprint and locked Weekly preview were added. Neither writes a long-term score or reward.
 
 ## 테스트
 
-- Gate 1 static checks와 기존 단위 테스트는 WIP 시점에 통과했다. 실제 RLS/IDOR E2E는 pending이다.
+- 2026-07-30: 72 unit tests, typecheck, lint, build, smoke, 5-locale check and content verification passed. Actual RLS/IDOR E2E remains pending.
 
 ## Migration
 
@@ -36,6 +36,9 @@
 ## 로컬 Commit
 
 - `da88d562ec0fbd34131f5657bb261972d7c1a49f` — WIP checkpoint.
+- `0260b84` — Album/replay delivery hardening.
+- `984ff15` — Social/invite and Relay foundations.
+- `aaf1a2f` — Listening Sprint and Weekly foundation.
 
 ## 원격 Push
 
