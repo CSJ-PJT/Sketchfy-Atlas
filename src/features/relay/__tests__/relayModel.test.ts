@@ -1,0 +1,3 @@
+import { describe, expect, it } from "vitest";
+import { createRelayAssignments, relayCanSubmit } from "../relayModel";
+describe("relay ring assignment", () => { for (let size = 3; size <= 8; size += 1) it(`${size} members are deterministic and unique`, () => { const members = Array.from({ length: size }, (_, index) => `u${index}`); const first = createRelayAssignments(members, 17, 1); expect(first).toEqual(createRelayAssignments(members, 17, 1)); expect(new Set(first.map((entry) => entry.assignedTo)).size).toBe(size); expect(first.every((entry) => entry.authorId !== entry.assignedTo)).toBe(true); }); it("only the assigned player can submit", () => expect(relayCanSubmit({ assignedTo: "b", status: "assigned" }, "a")).toBe(false)); });
