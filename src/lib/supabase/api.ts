@@ -362,6 +362,16 @@ export function getGameResult(roomId: string) {
   return supabase.rpc("sketchfy_get_game_result", { p_room_id: roomId }) as ApiResult<GameResultRow[]>;
 }
 
+/** Server returns data only after verifying the caller finished this room. */
+export function getGameAlbum(roomId: string) {
+  return supabase.rpc("sketchfy_get_game_album", { p_room_id: roomId }) as ApiResult<Array<Record<string, unknown>>>;
+}
+
+/** The drawer-only, server-validated final replay submission. */
+export function submitRoundReplay(roomId: string, roundId: string, payload: Record<string, unknown>) {
+  return supabase.rpc("sketchfy_submit_round_replay", { p_room_id: roomId, p_round_id: roundId, p_payload: payload }) as ApiResult<null>;
+}
+
 export type GameResultRow = {
   user_id: string;
   nickname: string;

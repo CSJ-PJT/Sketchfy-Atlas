@@ -26,6 +26,7 @@ import {
   startGame,
   startInitialQuiz,
   startNextRound,
+  submitRoundReplay,
   submitGuess,
   submitInitialQuizAnswer,
   updateRoomSettings,
@@ -41,6 +42,7 @@ import { useGameMusic } from "../../components/GameMusicProvider";
 import { ChatPanel } from "../../components/chat/ChatPanel";
 import { InitialQuizPanel } from "../../components/game/InitialQuizPanel";
 import { RoomSettingsDialog } from "../../components/room/RoomSettingsDialog";
+import { replayPayloadFromHistory, type ReplayPayload } from "../album/replayProtocol";
 
 function roomError(message: string, t: (key: string) => string) {
   const value = message.toUpperCase();
@@ -138,6 +140,8 @@ export function RoomPage() {
   const wordRequestVersionRef = useRef(0);
   const resultNavigationRef = useRef(false);
   const botGuessRoundRef = useRef<string | null>(null);
+  const replaySnapshotsRef = useRef(new Map<string, ReplayPayload>());
+  const replaySubmittingRoundIdsRef = useRef(new Set<string>());
 
   const navigateToResultOnce = useCallback((finishedRoomId: string, reason: string) => {
     if (resultNavigationRef.current) return;
@@ -339,6 +343,27 @@ export function RoomPage() {
       }
     }
   }, [round?.id, room?.id, room?.current_drawer_id, user?.id]);
+
+  // Capture locally when a round ends. No database write happens until the
+  // entire game is finished, so current-game answers remain unavailable.
+  useEffect(() => {
+    if (!room || !round || !user || round.status !== "finished" || round.drawer_id !== user.id || replaySnapshotsRef.current.has(round.id)) return;
+    const history = canvasRef.current?.getHistory() ?? [];
+    if (!history.length) return;
+    const startedAt = Date.parse(round.started_at);
+    replaySnapshotsRef.current.set(round.id, replayPayloadFromHistory(history, 1024, 768, Number.isFinite(startedAt) ? Math.max(0, Date.now() - startedAt) : 0));
+  }, [room?.id, round?.id, round?.status, round?.drawer_id, round?.started_at, user?.id]);
+
+  // Separate post-game persistence. It never changes Classic score, answers,
+  // broadcast events, canvas coordinates, or round transitions.
+  useEffect(() => {
+    if (!room || room.status !== "finished") return;
+    for (const [roundId, payload] of replaySnapshotsRef.current) {
+      if (replaySubmittingRoundIdsRef.current.has(roundId)) continue;
+      replaySubmittingRoundIdsRef.current.add(roundId);
+      void submitRoundReplay(room.id, roundId, payload as unknown as Record<string, unknown>);
+    }
+  }, [room?.id, room?.status]);
 
   useEffect(() => {
     const requestVersion = ++wordRequestVersionRef.current;

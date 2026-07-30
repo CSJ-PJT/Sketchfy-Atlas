@@ -262,6 +262,7 @@ export function ResultPage() {
           </section>
         ) : null}
         <div className="result-actions">
+          <Link className="btn btn-secondary" to={`/album/${roomId}`}>{t("gameSummary")}</Link>
           <button
             className="btn btn-primary"
             data-testid="result-return-lobby"
