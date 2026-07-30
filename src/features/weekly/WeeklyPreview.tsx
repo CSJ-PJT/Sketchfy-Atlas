@@ -1,0 +1,2 @@
+import { LockKeyhole } from "lucide-react"; import { useI18n } from "../../lib/i18n"; import { atlas21Copy } from "../atlas21/copy";
+export function WeeklyPreview() { const { language } = useI18n(); const c = (key: string) => atlas21Copy(language, key); return <section className="atlas-panel weekly-preview"><h2>{c("weekly")}</h2><p>0 / 4</p><ul><li>Classic × 3</li><li>Learning × 20</li><li>Listening × 10</li><li>Seoul Mission × 3</li></ul><small><LockKeyhole /> {c("unavailable")}</small></section>; }

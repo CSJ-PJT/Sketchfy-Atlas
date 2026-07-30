@@ -1,0 +1,4 @@
+export const WEEKLY_REQUIRED_COMPLETIONS = 4;
+export const WEEKLY_MISSION_KEYS = ["classic", "initials", "learning", "listening", "seoul", "album"] as const;
+export function weeklyIsComplete(completed: Iterable<string>) { return new Set(completed).size >= WEEKLY_REQUIRED_COMPLETIONS; }
+export function weekStartInTimezone(now: Date, timezone: string) { const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, weekday: "short", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now); const lookup = (type: string) => parts.find((part) => part.type === type)?.value ?? ""; const date = new Date(`${lookup("year")}-${lookup("month")}-${lookup("day")}T00:00:00Z`); const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(lookup("weekday")); date.setUTCDate(date.getUTCDate() - ((weekday + 6) % 7)); return date.toISOString().slice(0, 10); }

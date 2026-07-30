@@ -10,6 +10,8 @@ import { dailyPackForDate } from "../atlas/contentPacks";
 import { getAtlasCopy } from "../atlas/atlasCopy";
 import { AtlasPageHeader, GoalCheck, ModeCard, PublicRoomCard, SeasonCard, WelcomeAvatar } from "../atlas/AtlasPageParts";
 import { trackProductEvent } from "../atlas/analytics";
+import { WeeklyPreview } from "../weekly/WeeklyPreview";
+import { SocialUnavailableState } from "../social/SocialUnavailableState";
 
 export function HomePage() {
   const { profile } = useAuth();
@@ -46,7 +48,7 @@ export function HomePage() {
     <section className="atlas-home-grid">
       <article className="atlas-panel atlas-goals"><h2><Trophy />{c("dailyGoals")}</h2><ul><GoalCheck done={dailyGoal.learning === true || learningDone > 0}>{c("fiveMinute")}</GoalCheck><GoalCheck done={dailyGoal.play === true}>{c("quickClassic")}</GoalCheck><GoalCheck done={dailyGoal.atlas === true}>{c("dailyMission")}: {c(pack.titleKey)}</GoalCheck></ul></article>
       <article className="atlas-panel atlas-review"><h2><BookOpen />{c("reviewDue")}</h2>{review.length ? <div className="atlas-word-chips">{review.map((word) => <span key={word.word_id}>{word.word_ko}<small>{word.support_meaning}</small></span>)}</div> : <p className="atlas-empty-copy">{c("noReviews")}</p>}<Link to="/learn">{c("continue")}</Link></article>
-      <SeasonCard progress={seoulProgress} />
+      <SeasonCard progress={seoulProgress} /><WeeklyPreview /><SocialUnavailableState />
     </section>
 
     <section className="atlas-section"><AtlasPageHeader eyebrow={c("todayChallenge")} title={c("todayChallenge")} description={c("missionReady")} /><div className="atlas-daily-grid"><Link to="/learning" className="atlas-daily-card"><BookOpen /><span>{c("dailyWord")}</span><strong>{c("fiveMinute")}</strong></Link><Link to="/lobby" className="atlas-daily-card"><Zap /><span>{c("dailyInitial")}</span><strong>{c("quickInitial")}</strong></Link><Link to="/atlas" className="atlas-daily-card"><Sparkles /><span>{c("dailyMission")}</span><strong>{c(pack.titleKey)}</strong></Link></div></section>

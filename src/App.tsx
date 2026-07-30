@@ -25,6 +25,7 @@ const SoloPracticePage = lazy(() => import("./features/practice/SoloPracticePage
 const LearningPage = lazy(() => import("./features/learning/LearningPage").then((module) => ({ default: module.LearningPage })));
 const ChallengePage = lazy(() => import("./features/challenge/ChallengePage").then((module) => ({ default: module.ChallengePage })));
 const AlbumPage = lazy(() => import("./features/album/AlbumPage").then((module) => ({ default: module.AlbumPage })));
+const ListeningPage = lazy(() => import("./features/listening/ListeningPage").then((module) => ({ default: module.ListeningPage })));
 const MissingConfigPage = lazy(() => import("./routes/MissingConfigPage").then((module) => ({ default: module.MissingConfigPage })));
 const NotFoundPage = lazy(() => import("./routes/NotFoundPage").then((module) => ({ default: module.NotFoundPage })));
 
@@ -58,6 +59,7 @@ export default function App() {
           <Route path="/challenge" element={<ProtectedRoute><ChallengePage /></ProtectedRoute>} />
           <Route path="/result/:roomId" element={<ProtectedRoute><ResultPage /></ProtectedRoute>} />
           <Route path="/album/:roomId" element={<ProtectedRoute><AlbumPage /></ProtectedRoute>} />
+          <Route path="/listen" element={<ProtectedRoute requireProfile={false}><ListeningPage /></ProtectedRoute>} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

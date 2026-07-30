@@ -1,0 +1,2 @@
+import { expect, it } from "vitest"; import { weeklyIsComplete, weekStartInTimezone } from "../weeklyModel";
+it("requires four distinct weekly missions", () => { expect(weeklyIsComplete(["a", "b", "c"])).toBe(false); expect(weeklyIsComplete(["a", "b", "c", "d"])).toBe(true); }); it("uses Monday as week start", () => expect(weekStartInTimezone(new Date("2026-07-30T12:00:00Z"), "Asia/Seoul")).toBe("2026-07-27"));
