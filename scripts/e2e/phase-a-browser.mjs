@@ -73,7 +73,7 @@ async function activateAnswerTab(page) {
 }
 
 function watchPage(page, label, diagnostics) {
-  diagnostics[label] = { consoleErrors: [], pageErrors: [], failedRequests: [], badResponses: [], expectedBlockedResponses: [], websocketCount: 0 };
+  diagnostics[label] = { consoleErrors: [], pageErrors: [], failedRequests: [], badResponses: [], badResponseDetails: [], expectedBlockedResponses: [], websocketCount: 0 };
   const target = diagnostics[label];
   page.on("console", (message) => {
     if (message.type() === "error") target.consoleErrors.push(message.text());
@@ -85,7 +85,7 @@ function watchPage(page, label, diagnostics) {
     }
     target.failedRequests.push(`${request.method()} ${request.url()} ${request.failure()?.errorText ?? "FAILED"}`);
   });
-  page.on("response", (response) => {
+  page.on("response", async (response) => {
     if (
       [400, 401, 403, 404].includes(response.status()) &&
       /\/rpc\/sketchfy_(get_learning_progress|save_vocabulary|mark_word_difficulty)$/.test(response.url())
@@ -95,6 +95,8 @@ function watchPage(page, label, diagnostics) {
     }
     if ([400, 401, 403, 404, 500].includes(response.status())) {
       target.badResponses.push(`${response.status()} ${response.request().method()} ${response.url()}`);
+      const body = await response.text().catch(() => "");
+      target.badResponseDetails.push(`${response.status()} ${response.request().method()} ${response.url()} ${body.slice(0, 500)}`);
     }
   });
   page.on("websocket", () => {
@@ -505,18 +507,17 @@ export async function runPhaseABrowser(session, { onRoomJoined } = {}) {
       await pageA.setViewportSize(MOBILE);
     });
     await step(37, "방 나가기", async () => {
-      await Promise.all([
-        pageA.locator(".result-actions").getByRole("button").click(),
-        pageB.locator(".result-actions").getByRole("button").click(),
-      ]);
+      await pageA.locator(".result-actions").getByRole("button").click();
     });
     await step(38, "양쪽 로비 복귀", async () => {
       await Promise.all([
-        pageA.waitForURL(/\/sketchfy\/lobby$/, { timeout: 15_000 }),
-        pageB.waitForURL(/\/sketchfy\/lobby$/, { timeout: 15_000 }),
+        pageA.waitForURL(new RegExp(`/sketchfy/room/${session.roomId}$`), { timeout: 15_000 }),
+        pageB.waitForURL(new RegExp(`/sketchfy/room/${session.roomId}$`), { timeout: 15_000 }),
       ]);
+      await Promise.all([pageA.getByTestId("waiting-room").waitFor(), pageB.getByTestId("waiting-room").waitFor()]);
     });
     await step(39, "종료 방 공개 waiting 목록 제외", async () => {
+      await pageA.goto(`${session.baseUrl}/lobby`, { waitUntil: "domcontentloaded" });
       await pageA.getByRole("button", { name: "새로고침", exact: true }).click();
       await pageA.waitForTimeout(500);
       assert(await pageA.locator(`[data-room-name="${roomName}"]`).count() === 0, "Finished room remained public");
@@ -553,6 +554,7 @@ export async function runPhaseABrowser(session, { onRoomJoined } = {}) {
       diagnostics.pageErrors = diagnostics.pageErrors.map((value) => redact(value, session));
       diagnostics.failedRequests = diagnostics.failedRequests.map((value) => redact(value, session));
       diagnostics.badResponses = diagnostics.badResponses.map((value) => redact(value, session));
+      diagnostics.badResponseDetails = diagnostics.badResponseDetails.map((value) => redact(value, session));
       let expectedConsoleAllowance = diagnostics.expectedBlockedResponses.length;
       diagnostics.expectedConsoleErrors = [];
       diagnostics.consoleErrors = diagnostics.consoleErrors.filter((value) => {

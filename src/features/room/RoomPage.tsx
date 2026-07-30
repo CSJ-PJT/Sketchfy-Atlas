@@ -50,7 +50,7 @@ function roomError(message: string, t: (key: string) => string) {
   }
   if (value.includes("PLAYERS_NOT_READY")) return t("playersNotReady");
   if (value.includes("DRAWER_CANNOT_GUESS")) return t("drawerCannotGuess");
-  if (value.includes("ROUND_ENDED")) return t("roundEnded");
+  if (value.includes("ROUND_ENDED") || value.includes("ROUND_NOT_ACTIVE") || value.includes("GAME_NOT_PLAYING")) return t("roundEnded");
   if (value.includes("NOT_MEMBER")) return t("notRoomMember");
   if (value.includes("EMPTY")) return t("emptyGuess");
   if (value.includes("INITIAL_QUIZ_INVALID_ANSWER")) return t("initialQuizInvalidAnswer");
@@ -455,7 +455,19 @@ export function RoomPage() {
     // the next round.  Correct-answer finishes keep the existing fast flow.
     if (timedOutRound && timeoutRevealCompleteRoundId !== round.id) return;
     advancedRoundRef.current = round.id;
-    const isLastRound = room.current_round >= room.rounds_total;
+    // Realtime can deliver the finished round before the accompanying room
+    // update. Re-read the authoritative state before issuing a transition so
+    // a stale host render never submits a duplicate start-next RPC.
+    const [latestRoomResult, latestRoundResult] = await Promise.all([getRoom(room.id), getCurrentRound(room.id)]);
+    const latestRoom = latestRoomResult.data;
+    const latestRound = latestRoundResult.data;
+    if (
+      latestRoomResult.error || latestRoundResult.error || !latestRoom || !latestRound ||
+      latestRoom.status !== "playing" || latestRound.id !== round.id || latestRound.status !== "finished"
+    ) {
+      return;
+    }
+    const isLastRound = latestRoom.current_round >= latestRoom.rounds_total;
     const result = isLastRound ? await finishGame(room.id) : await startNextRound(room.id);
     if (result.error) {
       advancedRoundRef.current = null;
@@ -611,6 +623,15 @@ export function RoomPage() {
     ...member,
     profile: profiles[member.user_id],
   })), [members, profiles]);
+  const playerChatBubbles = useMemo(() => {
+    const latestByUserId = new Map<string, string>();
+    for (const message of [...messages].reverse()) {
+      if (!message.user_id || latestByUserId.has(message.user_id) || message.round_id !== round?.id) continue;
+      if (message.type !== "chat" && message.type !== "guess") continue;
+      latestByUserId.set(message.user_id, displayMessage(message, t));
+    }
+    return latestByUserId;
+  }, [messages, round?.id, t]);
   const inviteCandidates = useMemo(
     () => lobbyPeople.filter((person) => !members.some((member) => member.user_id === person.userId)),
     [lobbyPeople, members],
@@ -738,8 +759,8 @@ export function RoomPage() {
           </div>
         ) : null}
         {settingsOpen && isHost ? <RoomSettingsDialog busy={busy} currentMembers={members.length} onClose={() => setSettingsOpen(false)} onSave={saveRoomSettings} room={room} t={t} /> : null}
-        <footer className="waiting-actions">
-          <button className="btn btn-ghost" type="button" onClick={() => setLeaveConfirmOpen(true)}><DoorOpen size={17} />{t("leave")}</button>
+        <footer className={`waiting-actions ${isHost ? "waiting-actions--host" : "waiting-actions--guest"}`}>
+          <button className="btn btn-ghost waiting-leave-button" data-testid="leave-room-button" type="button" disabled={busy} onClick={() => setLeaveConfirmOpen(true)} aria-label={t("leave")}><DoorOpen size={17} /><span>{t("leave")}</span></button>
           {isHost ? <button className="btn btn-ghost waiting-settings-button" type="button" disabled={busy} onClick={() => setSettingsOpen(true)} aria-label={t("roomSettings")} title={t("roomSettings")}><Settings2 size={18} /><span>{t("roomSettings")}</span></button> : null}
           {!isHost ? <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void act(() => setReady(room.id, !self?.is_ready))}><ShieldCheck size={17} />{self?.is_ready ? t("cancelReady") : t("ready")}</button> : null}
           {isHost ? <button className="btn btn-primary" type="button" disabled={busy || !canStart} title={!canStart ? t("startDisabledReason") : undefined} onClick={() => void act(() => startGame(room.id))}>{t("startGame")}</button> : null}
@@ -806,7 +827,7 @@ export function RoomPage() {
         <aside className="score-panel">
           <h2>{t("score")}</h2>
           {room.game_mode === "team" ? <div className="team-score-summary"><strong className="team-red-score">{t("teamRed")} {playerRows.filter((member) => member.team_key === "red").reduce((total, member) => total + member.score, 0)}</strong><strong className="team-blue-score">{t("teamBlue")} {playerRows.filter((member) => member.team_key === "blue").reduce((total, member) => total + member.score, 0)}</strong></div> : null}
-          {playerRows.map((member) => <div className={`${member.user_id === room.current_drawer_id ? "drawer" : ""} ${member.team_key ? `team-${member.team_key}` : ""}`} data-testid="score-row" data-player-name={member.profile?.nickname ?? ""} key={member.user_id}><Avatar seed={member.profile?.avatar_seed ?? member.user_id} size={34} label={member.profile?.nickname?.slice(0, 2) ?? "?"} /><span>{member.profile?.nickname ?? (member.is_bot ? t("practiceBot") : t("unknown"))}{member.team_key ? <small className={`team-badge ${member.team_key}`}>{t(member.team_key === "red" ? "teamRed" : "teamBlue")}</small> : member.is_bot ? <small className="bot-tag">BOT</small> : null}</span><strong>{member.score}</strong></div>)}
+          {playerRows.map((member) => <div className={`${member.user_id === room.current_drawer_id ? "drawer" : ""} ${member.team_key ? `team-${member.team_key}` : ""}`} data-testid="score-row" data-player-name={member.profile?.nickname ?? ""} key={member.user_id}>{playerChatBubbles.get(member.user_id) ? <span className="player-chat-bubble" title={playerChatBubbles.get(member.user_id)}>{playerChatBubbles.get(member.user_id)}</span> : null}<Avatar seed={member.profile?.avatar_seed ?? member.user_id} size={34} label={member.profile?.nickname?.slice(0, 2) ?? "?"} /><span>{member.profile?.nickname ?? (member.is_bot ? t("practiceBot") : t("unknown"))}{member.team_key ? <small className={`team-badge ${member.team_key}`}>{t(member.team_key === "red" ? "teamRed" : "teamBlue")}</small> : member.is_bot ? <small className="bot-tag">BOT</small> : null}</span><strong>{member.score}</strong></div>)}
           <small>{onlineCount} {t("online")}</small>
         </aside>
         <main className="game-canvas-area">
@@ -824,7 +845,8 @@ export function RoomPage() {
           />
         </main>
         <ChatPanel
-          answerDisabled={!round || round.status !== "drawing"}
+          answerContextId={round?.id}
+          answerDisabled={!round || round.status !== "drawing" || (timerRoundId === round.id && secondsLeft <= 0)}
           answerPlaceholder={isKoreanMode ? t("answerInputKoreanPlaceholder") : t("guessPlaceholder")}
           busy={busy}
           currentDrawerId={room.current_drawer_id}
@@ -838,6 +860,7 @@ export function RoomPage() {
           messages={messages}
           onSendChat={sendChatContent}
           onSubmitAnswer={submitGuessContent}
+          preferAnswerTab={!isDrawer}
           profiles={profiles}
           showAnswerTab={!isDrawer}
           t={t}
