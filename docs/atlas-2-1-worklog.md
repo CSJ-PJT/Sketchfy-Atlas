@@ -39,6 +39,7 @@
 - `0260b84` — Album/replay delivery hardening.
 - `984ff15` — Social/invite and Relay foundations.
 - `aaf1a2f` — Listening Sprint and Weekly foundation.
+- `71ce5da` — Relay internal-alpha preview and localized unavailable states.
 
 ## 원격 Push
 
