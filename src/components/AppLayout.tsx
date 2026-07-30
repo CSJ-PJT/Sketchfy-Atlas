@@ -1,4 +1,4 @@
-import { Bell, Home, LogIn, Palette, Search, User } from "lucide-react";
+import { Bell, BookOpen, Home, LogIn, MapPinned, Palette, Search, User } from "lucide-react";
 import { useLayoutEffect } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/authContext";
@@ -7,15 +7,18 @@ import { SketchfyLogo } from "./game/SketchfyLogo";
 import { LogoutAction } from "./LogoutAction";
 import { LanguageSelector } from "./LanguageSelector";
 import { Avatar } from "./game/Avatar";
+import { getAtlasCopy } from "../features/atlas/atlasCopy";
 
 export function AppLayout() {
   const { user, profile } = useAuth();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const atlas = (key: string) => getAtlasCopy(language, key);
   const navigate = useNavigate();
   const location = useLocation();
   const inGame = location.pathname.startsWith("/room/");
   const inResult = location.pathname.startsWith("/result/");
-  const showBottomNavigation = Boolean(user) && (location.pathname === "/lobby" || location.pathname === "/profile");
+  const showBottomNavigation = Boolean(user) && !inGame && !inResult;
+  const desktopNavClass = ({ isActive }: { isActive: boolean }) => `sketchfy-nav-link${isActive ? " is-active" : ""}`;
 
   // Mobile browsers restore the previous document scroll position when the
   // room route opens. A game board owns the full visual viewport, so restoring
@@ -31,12 +34,12 @@ export function AppLayout() {
           <SketchfyLogo size={40} variant="full" />
         </Link>
         <nav className="sketchfy-nav" aria-label={t("navigation")}>
-          <NavLink to="/" end><Home size={16} />{t("home")}</NavLink>
-          <NavLink to="/lobby"><Palette size={16} />{t("lobby")}</NavLink>
-          {user ? <NavLink to="/profile"><User size={16} />{t("profile")}</NavLink> : null}
+          <NavLink className={desktopNavClass} to={user ? "/home" : "/"} end><Home size={16} />{t("home")}</NavLink>
+          <NavLink className={desktopNavClass} to={user ? "/play" : "/lobby"}><Palette size={16} />{user ? atlas("play") : t("lobby")}</NavLink>
+          {user ? <><NavLink className={desktopNavClass} to="/learn"><BookOpen size={16} />{atlas("learn")}</NavLink><NavLink className={desktopNavClass} to="/atlas"><MapPinned size={16} />{atlas("atlas")}</NavLink><NavLink className={desktopNavClass} to="/profile"><User size={16} />{t("profile")}</NavLink></> : null}
         </nav>
         <div className="sketchfy-actions">
-          <Link className="header-icon-action header-search" to="/lobby" aria-label={t("roomBrowser")} title={t("roomBrowser")}><Search size={18} /></Link>
+          <Link className="header-icon-action header-search" to={user ? "/play" : "/lobby"} aria-label={t("roomBrowser")} title={t("roomBrowser")}><Search size={18} /></Link>
           <LanguageSelector compact />
           {user ? (
             <>
@@ -57,8 +60,10 @@ export function AppLayout() {
       <main className="game-main"><Outlet /></main>
       {showBottomNavigation && !inResult ? (
         <nav className="sketchfy-mobile-nav">
-          <NavLink to="/" end><Home size={20} />{t("home")}</NavLink>
-          <NavLink to="/lobby"><Palette size={20} />{t("lobby")}</NavLink>
+          <NavLink to="/home"><Home size={20} />{t("home")}</NavLink>
+          <NavLink to="/play"><Palette size={20} />{atlas("play")}</NavLink>
+          <NavLink to="/learn"><BookOpen size={20} />{atlas("learn")}</NavLink>
+          <NavLink to="/atlas"><MapPinned size={20} />{atlas("atlas")}</NavLink>
           {user ? <NavLink to="/profile"><User size={20} />{t("profile")}</NavLink> : <NavLink to="/login"><LogIn size={20} />{t("login")}</NavLink>}
         </nav>
       ) : null}

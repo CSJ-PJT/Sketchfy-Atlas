@@ -38,6 +38,7 @@
   --header-text: var(--sketchfy-text);
 }
 
+
 /* 2v2 is intentionally visible in both the waiting room and the live rail. */
 .player-slot.team-red { box-shadow: inset 0 3px 0 #ef5350; }
 .player-slot.team-blue { box-shadow: inset 0 3px 0 #4f8cff; }
@@ -2654,6 +2655,7 @@ body {
   align-items: center;
   gap: 0.38rem;
   padding: 0.55rem 0.78rem;
+  white-space: nowrap;
   color: var(--muted);
   border-radius: 999px;
   font-size: 0.82rem;
@@ -4332,4 +4334,54 @@ button.room-code span { color: var(--muted); font-size: .68rem; font-weight: 800
 
   .game-canvas-area .drawer-prompt small { grid-column: 1 / -1; }
   .game-canvas-area .drawer-prompt strong { font-size: 1.12rem; letter-spacing: .06em; }
+}
+
+/* Waiting room: final compact-mobile action bar override. The leave control
+   remains visible above the safe area; hosts get settings beside leave and a
+   full-width start action, while guests get leave and ready side by side. */
+@media (max-width: 640px) {
+  .waiting-room {
+    padding-bottom: calc(154px + env(safe-area-inset-bottom));
+  }
+
+  .waiting-actions {
+    position: fixed;
+    left: .5rem;
+    right: .5rem;
+    bottom: max(.55rem, env(safe-area-inset-bottom));
+    z-index: 80;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: .5rem;
+    min-height: 0;
+    padding: .55rem;
+    border: 1px solid rgba(116, 87, 226, .2);
+    border-radius: 18px;
+    box-shadow: 0 12px 28px rgba(34, 24, 88, .18);
+  }
+
+  .waiting-actions .btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 52px;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .waiting-actions--host .btn-primary {
+    grid-column: 1 / -1;
+  }
+
+  .waiting-leave-button {
+    color: #a91936;
+    background: #fff6f7;
+    border-color: #f1b6c0;
+    font-weight: 850;
+  }
+
+  .waiting-leave-button:active:not(:disabled) {
+    background: #ffe7eb;
+    transform: translateY(1px);
+  }
 }
