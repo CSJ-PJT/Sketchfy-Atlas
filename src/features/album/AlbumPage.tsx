@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getGameAlbum } from "../../lib/supabase/api";
 import { useI18n } from "../../lib/i18n";
+import { getAtlas21Capabilities } from "../atlas21/capabilities";
+import { atlas21Copy } from "../atlas21/copy";
 import { StrokeReplayPlayer } from "./StrokeReplayPlayer";
 import { validateReplayPayload, type ReplayPayload } from "./replayProtocol";
 
@@ -11,15 +13,19 @@ type Album = { room_name: string; game_mode: string; finished_at: string; member
 
 export function AlbumPage() {
   const { roomId = "" } = useParams();
-  const { t } = useI18n();
-  const [status, setStatus] = useState<"loading" | "ready" | "empty" | "unauthorized" | "error">("loading");
+  const { t, language } = useI18n();
+  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "empty" | "unavailable" | "unauthorized" | "error">("idle");
   const [album, setAlbum] = useState<Album | null>(null);
 
   useEffect(() => {
-    void getGameAlbum(roomId).then((result) => {
+    setStatus("loading");
+    void getAtlas21Capabilities().then((capability) => {
+      if (!capability.gameAlbumAvailable) { setStatus("unavailable"); return; }
+      return getGameAlbum(roomId).then((result) => {
       if (result.error) return setStatus(/AUTH|MEMBER|NOT_FOUND/i.test(result.error.message ?? "") ? "unauthorized" : "error");
       const data = (result.data?.[0] ?? null) as Album | null;
       setAlbum(data); setStatus(data ? "ready" : "empty");
+      });
     });
   }, [roomId]);
 
@@ -42,6 +48,6 @@ export function AlbumPage() {
     const url = URL.createObjectURL(blob); const link = globalThis.document.createElement("a"); link.href = url; link.download = file.name; link.click(); URL.revokeObjectURL(url);
   };
 
-  if (status !== "ready" || !album) return <section className="page-shell centered"><h1>{status === "loading" ? t("loading") : status === "unauthorized" ? "Album unavailable" : "Album is not ready yet"}</h1><Link to="/home">{t("continue")}</Link></section>;
+  if (status !== "ready" || !album) return <section className="page-shell centered"><h1>{status === "loading" || status === "idle" ? t("loading") : status === "unavailable" ? atlas21Copy(language, "albumPreparing") : status === "unauthorized" ? "Album unavailable" : status === "error" ? "Album could not be loaded" : "Album is not ready yet"}</h1>{status === "error" ? <button type="button" onClick={() => globalThis.location.reload()}>{atlas21Copy(language, "retry")}</button> : null}<Link to={status === "unauthorized" ? "/home" : `/result/${roomId}`}>{status === "unauthorized" ? t("continue") : atlas21Copy(language, "backResult")}</Link></section>;
   return <main className="atlas-page album-page"><Link to={`/result/${roomId}`} className="back-link"><ArrowLeft />{t("previous")}</Link><header className="album-hero"><span>Sketchfy Atlas Album</span><h1>{album.room_name}</h1><p>{album.game_mode} - {new Date(album.finished_at).toLocaleDateString()}</p><div className="avatar-stack">{album.members.map((member) => <span key={member.nickname}>{member.nickname}</span>)}</div></header><div className="album-actions"><button type="button" onClick={() => void createCard()}><Share2 />Share</button><button type="button" onClick={() => void createCard()}><ImageDown />PNG</button></div><section className="album-timeline">{album.rounds.map((round) => { const replay = validateReplayPayload(round.replay) as ReplayPayload | null; return <article className="album-round card" key={round.round_id}><span>Round {round.round_no}</span><h2>{round.answer ?? "-"}</h2><p>Drawn by {round.drawer_nickname}{round.correct_nickname ? ` - solved by ${round.correct_nickname}` : ""}</p>{replay ? <StrokeReplayPlayer replay={replay} emptyLabel="Replay unavailable" /> : <p className="atlas-empty-copy">Replay unavailable for this round.</p>}</article>; })}</section></main>;
 }
