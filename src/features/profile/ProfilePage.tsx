@@ -5,10 +5,14 @@ import { AtlasGameArt } from "../../components/game/AtlasGameArt";
 import { Avatar, characterOptions } from "../../components/game/Avatar";
 import { AvatarPicker } from "../../components/AvatarPicker";
 import { useAuth } from "../../hooks/authContext";
-import { createProfile, getLearningProgress, updateProfile } from "../../lib/supabase/api";
+import { createProfile, getAtlasProgress, getLearningProgress, updateProfile } from "../../lib/supabase/api";
 import { useI18n } from "../../lib/i18n";
 import type { AppLanguage } from "../../utils/language";
 import { LogoutAction } from "../../components/LogoutAction";
+import type { AtlasMissionProgress } from "../../types/domain";
+import { getAtlasCopy } from "../atlas/atlasCopy";
+import { PassportStamp } from "../atlas/AtlasPageParts";
+import { SEOUL_CONTENT_PACKS } from "../atlas/contentPacks";
 
 function profileError(message: string, t: (key: string) => string) {
   const value = message.toUpperCase();
@@ -36,6 +40,8 @@ export function ProfilePage() {
     mastered_count: number;
     review_due_count: number;
   } | null>(null);
+  const [atlasProgress, setAtlasProgress] = useState<AtlasMissionProgress[]>([]);
+  const atlas = (key: string) => getAtlasCopy(language, key);
 
   useEffect(() => {
     if (!profile) {
@@ -63,6 +69,11 @@ export function ProfilePage() {
     });
   }, [profile]);
 
+  useEffect(() => {
+    if (!profile) return;
+    void getAtlasProgress().then((result) => { if (!result.error) setAtlasProgress(result.data); });
+  }, [profile]);
+
   const save = async (event: FormEvent) => {
     event.preventDefault();
     const normalized = nickname.trim();
@@ -88,6 +99,8 @@ export function ProfilePage() {
     }
     adoptProfile(result.data);
     void setLanguage(preferredLanguage);
+    // Keep profile completion compatible with the existing lobby-first flow;
+    // authenticated navigation exposes Home immediately after this first step.
     navigate("/lobby", { replace: true });
   };
 
@@ -128,6 +141,10 @@ export function ProfilePage() {
           ) : <p className="muted">{t("recordUnavailable")}</p>}
         </section>
       ) : null}
+      {profile ? <section className="profile-learning card profile-passport-summary">
+        <div className="section-heading"><h2><Sparkles size={19} />{atlas("passport")}</h2><Link to="/atlas">{atlas("atlas")}</Link></div>
+        <div className="atlas-passport-grid">{SEOUL_CONTENT_PACKS.map((pack) => <PassportStamp key={pack.id} label={atlas(pack.titleKey)} completed={atlasProgress.some((entry) => entry.mission_id === pack.missionId && entry.status === "completed")} />)}</div>
+      </section> : null}
       <section className="profile-settings-card card">
       <div className="section-heading"><div><span className="eyebrow"><Settings2 size={14} />{t("settings")}</span><h2>{t("profileSettings")}</h2></div></div>
       <p className="muted">{t("profileRequiredHint")}</p>
