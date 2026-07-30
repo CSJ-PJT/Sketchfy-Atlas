@@ -64,3 +64,33 @@
   .game-chat .chat-form { margin:0!important; padding:.16rem 0 0!important; }
   .game-chat .input,.game-chat .btn { min-height:42px!important; }
 }
+
+/* A room route contains both the waiting room and the live board. Only the
+   live board owns a locked visual viewport. The waiting room must retain
+   normal document scrolling so chat and leave/start actions stay reachable. */
+@media (max-width:640px) {
+  html:has(.game-root.is-game-route .waiting-room),
+  body:has(.game-root.is-game-route .waiting-room) {
+    height:auto!important;
+    min-height:100%;
+    overflow-y:auto!important;
+    overflow-x:clip!important;
+    overscroll-behavior:auto!important;
+  }
+
+  .game-root.is-game-route:has(.waiting-room),
+  .is-game-route .game-main:has(.waiting-room) {
+    height:auto!important;
+    min-height:100dvh!important;
+    overflow:visible!important;
+  }
+
+  .is-game-route .game-main:has(.waiting-room) { padding:.7rem!important; }
+  .waiting-room { padding-bottom:max(1rem, env(safe-area-inset-bottom))!important; }
+
+  .waiting-actions {
+    position:static!important;
+    margin-top:.8rem;
+    box-shadow:var(--atlas-shadow)!important;
+  }
+}

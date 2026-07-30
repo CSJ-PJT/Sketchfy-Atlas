@@ -9,6 +9,7 @@ type ChatVariant = "waiting" | "game";
 
 type ChatPanelProps = {
   answerDisabled?: boolean;
+  answerContextId?: string | null;
   answerPlaceholder: string;
   busy?: boolean;
   currentDrawerId?: string | null;
@@ -22,6 +23,7 @@ type ChatPanelProps = {
   messages: ChatMessage[];
   onSendChat: (content: string) => Promise<void>;
   onSubmitAnswer?: (content: string) => Promise<void>;
+  preferAnswerTab?: boolean;
   profiles: Record<string, RoomProfile>;
   showAnswerTab?: boolean;
   t: (key: string) => string;
@@ -62,6 +64,7 @@ function isSameSpeaker(previous: ChatMessage | undefined, current: ChatMessage) 
 
 export function ChatPanel({
   answerDisabled = false,
+  answerContextId = null,
   answerPlaceholder,
   busy = false,
   currentDrawerId,
@@ -75,12 +78,13 @@ export function ChatPanel({
   messages,
   onSendChat,
   onSubmitAnswer,
+  preferAnswerTab = false,
   profiles,
   showAnswerTab = false,
   t,
   variant,
 }: ChatPanelProps) {
-  const [activeTab, setActiveTab] = useState<ChatTab>("chat");
+  const [activeTab, setActiveTab] = useState<ChatTab>(() => preferAnswerTab ? "answer" : "chat");
   const [draft, setDraft] = useState("");
   const [newMessageCount, setNewMessageCount] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -90,6 +94,12 @@ export function ChatPanel({
   useEffect(() => {
     if (!showAnswerTab && activeTab !== "chat") setActiveTab("chat");
   }, [activeTab, showAnswerTab]);
+
+  // A Guesser should land in the scored answer composer at the beginning of
+  // every round. They can still deliberately switch to the chat tab.
+  useEffect(() => {
+    if (showAnswerTab && preferAnswerTab) setActiveTab("answer");
+  }, [answerContextId, preferAnswerTab, showAnswerTab]);
 
   const scrollToLatest = (behavior: ScrollBehavior = "smooth") => {
     const list = listRef.current;
