@@ -73,6 +73,7 @@ export type RoomProfile = {
   avatar_seed: string | null;
   country_code?: string | null;
   preferred_language?: string | null;
+  timezone?: string | null;
   native_language?: string | null;
   learning_language?: string | null;
   korean_level?: string | null;
@@ -269,6 +270,20 @@ export type LearningReviewWord = {
   next_review_at: string;
   category: string;
   is_due: boolean;
+};
+
+export type AtlasMissionProgress = {
+  mission_id: string;
+  status: "started" | "completed";
+  completed_at: string | null;
+  stamp_id: string | null;
+  unlocked_at: string | null;
+};
+
+export type DailyGoalProgress = {
+  goal_key: "learning" | "play" | "atlas";
+  completed: number;
+  target: number;
 };
 
 export type LocalizedLearningHint = {

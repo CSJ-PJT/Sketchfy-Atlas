@@ -11,6 +11,8 @@ import type {
   LearningSessionCompletion,
   LearningSessionStartWord,
   LearningSessionWord,
+  AtlasMissionProgress,
+  DailyGoalProgress,
   LearningLevel,
   LearningRoundSummary,
   PublicRoom,
@@ -431,6 +433,41 @@ export function getLearningReviewQueue(supportLocale: AppLanguage, limit = 10) {
     p_support_locale: supportLocale,
     p_limit: limit,
   }) as unknown as ApiResult<LearningReviewWord[]>;
+}
+
+export function getAtlasProgress() {
+  return supabase.rpc("sketchfy_get_atlas_progress") as unknown as ApiResult<AtlasMissionProgress[]>;
+}
+
+export function startAtlasMission(missionId: string) {
+  return supabase.rpc("sketchfy_start_atlas_mission", { p_mission_id: missionId }) as unknown as ApiResult<AtlasMissionProgress[]>;
+}
+
+export function completeAtlasMission(missionId: string) {
+  return supabase.rpc("sketchfy_complete_atlas_mission", { p_mission_id: missionId, p_metadata: {} }) as unknown as ApiResult<AtlasMissionProgress[]>;
+}
+
+export function recordProductEvent(eventName: string, metadata: Record<string, string | number | boolean> = {}) {
+  return supabase.rpc("sketchfy_record_product_event", { p_event_name: eventName, p_metadata: metadata }) as unknown as ApiResult<null>;
+}
+
+export function getDailyGoalProgress(timezone: string | null | undefined) {
+  return supabase.rpc("sketchfy_get_daily_goal_progress", { p_timezone: timezone || "Asia/Seoul" }) as unknown as ApiResult<DailyGoalProgress[]>;
+}
+
+export type AtlasPackWord = {
+  id: number;
+  word_ko: string;
+  translation: string | null;
+  reading: string | null;
+  romanization: string | null;
+};
+
+export function getAtlasPackWords(packId: string, supportLocale: AppLanguage) {
+  return supabase.rpc("sketchfy_get_atlas_pack_words", {
+    p_pack_id: packId,
+    p_support_locale: supportLocale,
+  }) as unknown as ApiResult<AtlasPackWord[]>;
 }
 
 export function completeLearningSession(sessionId: string, supportLocale: AppLanguage, attempts: LearningAttempt[]) {

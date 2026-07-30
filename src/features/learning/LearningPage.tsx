@@ -5,6 +5,7 @@ import { useGameMusic } from "../../components/GameMusicProvider";
 import { useAuth } from "../../hooks/authContext";
 import { useI18n } from "../../lib/i18n";
 import { completeLearningSession, getLearningProgress, getLearningReviewQueue, startLearningSession, updateProfile } from "../../lib/supabase/api";
+import { trackProductEvent } from "../atlas/analytics";
 import type { LearningAttempt, LearningReviewWord, LearningSessionCompletion, LearningSessionWord } from "../../types/domain";
 import { normalizeAppLanguage, type AppLanguage } from "../../utils/language";
 import { isKoreanAnswer } from "../../utils/koreanAnswer";
@@ -212,6 +213,7 @@ export function LearningSessionPage() {
     }
     setAttempts(nextAttempts);
     setCompletion(result.data[0]);
+    trackProductEvent("learning_completed", { activities: result.data[0].completed_activities, correct: result.data[0].correct_activities });
     await loadHome(supportLocale);
     setView("result");
   };
