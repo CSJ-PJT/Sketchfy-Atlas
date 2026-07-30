@@ -12,6 +12,7 @@
     "check:i18n": "node scripts/check-localization-quality.mjs",
         "test:e2e": "npm.cmd run build && node scripts/e2e/run.mjs phase-b",
         "test:e2e:phase-a": "npm.cmd run build && node scripts/e2e/run.mjs phase-a",
+        "test:e2e:atlas2": "npm.cmd run build && node scripts/e2e/run.mjs atlas2",
         "test:result-transition": "npm.cmd run build && node scripts/e2e/run.mjs localized",
         "test:remote-stroke": "playwright test tests/e2e/remote-stroke.spec.ts --config=playwright.remote-stroke.config.ts --retries=0",
         "content:sync-1000": "node scripts/content/sync-game-vocabulary.mjs",

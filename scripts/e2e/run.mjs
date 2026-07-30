@@ -14,6 +14,7 @@ import { cleanupTempUsers } from "./cleanup-temp-users.mjs";
 import { runPhaseABrowser } from "./phase-a-browser.mjs";
 import { runManualQaBrowser } from "./manual-qa-browser.mjs";
 import { runLocalizedLearningBrowser } from "./localized-learning-browser.mjs";
+import { runAtlas2Browser } from "./atlas2-browser.mjs";
 
 function safeChildEnvironment() {
   return Object.fromEntries(
@@ -71,7 +72,7 @@ async function stopLocalServer(server) {
 
 async function main() {
   const phase = process.argv[2] ?? "phase-a";
-  if (!["phase-a", "phase-b", "localized"].includes(phase)) throw new Error(`Unsupported E2E phase: ${phase}`);
+  if (!["phase-a", "phase-b", "localized", "atlas2"].includes(phase)) throw new Error(`Unsupported E2E phase: ${phase}`);
 
   const config = await readAdminConfig({ removeAfterRead: true });
   let session = null;
@@ -84,10 +85,12 @@ async function main() {
     session.phase = phase;
     await updateSession(session);
     server = await startLocalServer(session.baseUrl);
-    const manualReport = await runManualQaBrowser(session);
-    process.stdout.write(`Manual QA browser E2E ${manualReport.status}; ${manualReport.steps.length} recorded steps.\n`);
+    if (phase !== "atlas2") {
+      const manualReport = await runManualQaBrowser(session);
+      process.stdout.write(`Manual QA browser E2E ${manualReport.status}; ${manualReport.steps.length} recorded steps.\n`);
+    }
 
-    if (phase !== "localized") {
+    if (phase === "phase-a" || phase === "phase-b") {
       const report = await runPhaseABrowser(session, {
         onRoomJoined: async (currentSession) => {
           const { error } = await created.admin
@@ -103,9 +106,13 @@ async function main() {
       const localizedReport = await runLocalizedLearningBrowser(session, created.admin);
       process.stdout.write(`Localized Korean learning E2E ${localizedReport.status}; ${localizedReport.steps.length} recorded steps.\n`);
     }
+    if (phase === "atlas2") {
+      const atlasReport = await runAtlas2Browser(session);
+      process.stdout.write(`Atlas 2 browser E2E ${atlasReport.status}; ${atlasReport.routes.length} routes and ${atlasReport.screenshots.length} screenshots.\n`);
+    }
   } catch (error) {
     primaryError = error;
-    process.stderr.write(`${phase === "localized" ? "Localized" : phase === "phase-b" ? "Phase B" : "Phase A"} browser E2E failed: ${error.message}\n`);
+    process.stderr.write(`${phase === "localized" ? "Localized" : phase === "atlas2" ? "Atlas 2" : phase === "phase-b" ? "Phase B" : "Phase A"} browser E2E failed: ${error.message}\n`);
   } finally {
     await stopLocalServer(server);
     if (session) {

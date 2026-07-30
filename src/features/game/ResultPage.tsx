@@ -1,8 +1,10 @@
 import { Award, BookOpen, CheckCircle2, Crown, Home, Medal, Paintbrush, Sparkles, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
+import { trackProductEvent } from "../atlas/analytics";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Avatar } from "../../components/game/Avatar";
-import { getCurrentRound, getGameResult, getLocalizedRoundSummary, getRoom, getTeamResult, reopenRoom, type GameResultRow } from "../../lib/supabase/api";
+import { getCurrentRound, getGameResult, getLocalizedRoundSummary, getProfiles, getRoom, getRoomMembers, getTeamResult, reopenRoom, type GameResultRow } from "../../lib/supabase/api";
+import { supabase } from "../../lib/supabase/client";
 import { useI18n } from "../../lib/i18n";
 import type { LocalizedRoundSummary } from "../../types/domain";
 
@@ -31,6 +33,28 @@ export function ResultPage() {
   const [returningToRoom, setReturningToRoom] = useState(false);
 
   useEffect(() => {
+    if (!roomId) return;
+    let active = true;
+    const returnWhenReopened = (status?: string) => {
+      if (active && status === "waiting") navigate(`/room/${roomId}`, { replace: true });
+    };
+
+    void getRoom(roomId).then((result) => returnWhenReopened(result.data?.status));
+    const channel = supabase
+      .channel(`sketchfy:result-room:${roomId}:${globalThis.crypto.randomUUID()}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "sketchfy_rooms", filter: `id=eq.${roomId}` }, (payload) => {
+        returnWhenReopened((payload.new as { status?: string }).status);
+      })
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [navigate, roomId]);
+
+  useEffect(() => {
+    trackProductEvent("game_completed");
     let active = true;
     setResultStatus("loading");
     setError("");
@@ -46,9 +70,50 @@ export function ResultPage() {
       state.events = [...(state.events ?? []), "result-query-start"].slice(-30);
     });
 
-    void getGameResult(roomId).then((result) => {
+    void getGameResult(roomId).then(async (result) => {
       if (!active) return;
       if (result.error) {
+        // A completed room can still provide its live member scores even if a
+        // historical result snapshot is temporarily unavailable.  Keep the
+        // player on a real result screen instead of stranding them on an error.
+        const membersResult = await getRoomMembers(roomId);
+        const profilesResult = membersResult.error
+          ? { data: [], error: membersResult.error }
+          : await getProfiles(membersResult.data.map((member) => member.user_id));
+        if (!active) return;
+        if (!membersResult.error && !profilesResult.error) {
+          const profiles = new Map(profilesResult.data.map((profile) => [profile.id, profile]));
+          const fallbackCandidates = membersResult.data
+            .map((member) => ({
+              user_id: member.user_id,
+              nickname: profiles.get(member.user_id)?.nickname ?? t("player"),
+              avatar_seed: profiles.get(member.user_id)?.avatar_seed ?? null,
+              score: member.score,
+              rank: 0,
+              correct_guesses: 0,
+              successful_drawings: 0,
+              is_winner: false,
+              joined_at: member.joined_at,
+            }))
+            .sort((left, right) => right.score - left.score || left.joined_at.localeCompare(right.joined_at));
+          const fallbackRows: GameResultRow[] = fallbackCandidates.map((candidate, index) => ({
+            user_id: candidate.user_id,
+            nickname: candidate.nickname,
+            avatar_seed: candidate.avatar_seed,
+            score: candidate.score,
+            rank: index + 1,
+            correct_guesses: candidate.correct_guesses,
+            successful_drawings: candidate.successful_drawings,
+            is_winner: index === 0,
+          }));
+          setRows(fallbackRows);
+          setResultStatus(fallbackRows.length > 0 ? "success" : "empty");
+          updateResultTestState((state) => {
+            state.resultStatus = fallbackRows.length > 0 ? "success" : "empty";
+            state.events = [...(state.events ?? []), "result-query-fallback"].slice(-30);
+          });
+          return;
+        }
         setError(t("resultUnavailable"));
         setResultStatus("error");
         updateResultTestState((state) => {
@@ -111,6 +176,11 @@ export function ResultPage() {
     const result = await reopenRoom(roomId);
     setReturningToRoom(false);
     if (result.error) {
+      const room = await getRoom(roomId);
+      if (room.data?.status === "waiting") {
+        navigate(`/room/${roomId}`, { replace: true });
+        return;
+      }
       setError(t("returnToRoomFailed"));
       return;
     }
