@@ -26,11 +26,13 @@ export type RoomRegion = "asia" | "america" | "europe" | "global";
 export type ChatMessage = {
   id: number;
   room_id: string;
+  game_session_id?: string | null;
   round_id: string | null;
   user_id: string | null;
   type: MessageType;
   content: string;
   is_correct: boolean;
+  score_delta?: number | null;
   created_at: string;
 };
 
@@ -99,6 +101,7 @@ export type RoomState = {
   current_round: number;
   current_drawer_id: string | null;
   current_round_id: string | null;
+  current_game_session_id: string | null;
   started_at: string | null;
   finished_at: string | null;
   created_at: string;

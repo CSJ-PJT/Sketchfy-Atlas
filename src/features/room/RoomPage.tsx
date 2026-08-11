@@ -44,6 +44,7 @@ import { InitialQuizPanel } from "../../components/game/InitialQuizPanel";
 import { RoomSettingsDialog } from "../../components/room/RoomSettingsDialog";
 import { replayPayloadFromHistory } from "../album/replayProtocol";
 import { ReplayOutbox } from "../album/replayOutbox";
+import { isCurrentGameSessionMessage, isEphemeralPlayerMessage } from "./gameSessionChat";
 
 function roomError(message: string, t: (key: string) => string) {
   const value = message.toUpperCase();
@@ -109,6 +110,9 @@ export function RoomPage() {
   const [initialQuiz, setInitialQuiz] = useState<InitialQuizState | null>(null);
   const [initialQuizLoadFailed, setInitialQuizLoadFailed] = useState(false);
   const [correctScore, setCorrectScore] = useState<{ roundId: string; userId: string; scoreDelta: number } | null>(null);
+  const [playerChatBubbles, setPlayerChatBubbles] = useState<Record<string, string>>({});
+  const [correctReaction, setCorrectReaction] = useState<{ roundId: string; userId: string; answer: string; scoreDelta: number } | null>(null);
+  const [correctDwellCompleteRoundId, setCorrectDwellCompleteRoundId] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [timeoutRevealCompleteRoundId, setTimeoutRevealCompleteRoundId] = useState<string | null>(null);
   const [lobbyPeople, setLobbyPeople] = useState<LobbyPerson[]>([]);
@@ -141,6 +145,41 @@ export function RoomPage() {
   const wordRequestVersionRef = useRef(0);
   const resultNavigationRef = useRef(false);
   const botGuessRoundRef = useRef<string | null>(null);
+  const gameSessionIdRef = useRef<string | null>(null);
+  const bubbleTimersRef = useRef<Map<string, number>>(new Map());
+  const correctReactionRoundRef = useRef<string | null>(null);
+
+  const clearPlayerBubbles = useCallback(() => {
+    for (const timer of bubbleTimersRef.current.values()) window.clearTimeout(timer);
+    bubbleTimersRef.current.clear();
+    setPlayerChatBubbles({});
+  }, []);
+
+  const showPlayerBubble = useCallback((userId: string, content: string) => {
+    const previousTimer = bubbleTimersRef.current.get(userId);
+    if (previousTimer !== undefined) window.clearTimeout(previousTimer);
+    setPlayerChatBubbles((current) => ({ ...current, [userId]: content }));
+    const timer = window.setTimeout(() => {
+      bubbleTimersRef.current.delete(userId);
+      setPlayerChatBubbles((current) => {
+        const remaining = { ...current };
+        delete remaining[userId];
+        return remaining;
+      });
+    }, 1800);
+    bubbleTimersRef.current.set(userId, timer);
+  }, []);
+
+  const showCorrectReaction = useCallback((result: { roundId: string; userId: string; answer: string; scoreDelta: number }) => {
+    if (correctReactionRoundRef.current === result.roundId) return;
+    correctReactionRoundRef.current = result.roundId;
+    setCorrectDwellCompleteRoundId(null);
+    setCorrectReaction(result);
+    window.setTimeout(() => {
+      setCorrectReaction((current) => current?.roundId === result.roundId ? null : current);
+      setCorrectDwellCompleteRoundId(result.roundId);
+    }, 1900);
+  }, []);
 
   const navigateToResultOnce = useCallback((finishedRoomId: string, reason: string) => {
     if (resultNavigationRef.current) return;
@@ -170,11 +209,10 @@ export function RoomPage() {
   const load = useCallback(async () => {
     if (!roomId) return;
     const loadVersion = ++loadVersionRef.current;
-    const [roomResult, memberResult, roundResult, messageResult, initialQuizResult] = await Promise.all([
+    const [roomResult, memberResult, roundResult, initialQuizResult] = await Promise.all([
       getRoom(roomId),
       getRoomMembers(roomId),
       getCurrentRound(roomId),
-      getMessages(roomId),
       getInitialQuizState(roomId),
     ]);
     if (loadVersion !== loadVersionRef.current) return;
@@ -197,6 +235,7 @@ export function RoomPage() {
       const refreshedRoom = await getRoom(roomId);
       if (!refreshedRoom.error && refreshedRoom.data) nextRoom = refreshedRoom.data;
     }
+    const messageResult = await getMessages(roomId, nextRoom.current_game_session_id);
     setRoom(nextRoom);
     setMembers(nextMembers);
     setOnlineCount(nextMembers.length);
@@ -218,6 +257,16 @@ export function RoomPage() {
   }, [load]);
 
   useEffect(() => {
+    gameSessionIdRef.current = room?.current_game_session_id ?? null;
+    clearPlayerBubbles();
+    correctReactionRoundRef.current = null;
+    setCorrectReaction(null);
+    setCorrectDwellCompleteRoundId(null);
+  }, [clearPlayerBubbles, room?.current_game_session_id, round?.id]);
+
+  useEffect(() => () => clearPlayerBubbles(), [clearPlayerBubbles]);
+
+  useEffect(() => {
     if (!initialQuiz || initialQuiz.status !== "active") return;
     const delay = Math.max(0, new Date(initialQuiz.ends_at).getTime() - Date.now()) + 150;
     const timer = window.setTimeout(() => void load(), delay);
@@ -232,14 +281,24 @@ export function RoomPage() {
       .on("postgres_changes", { event: "*", schema: "public", table: "sketchfy_rooms", filter: `id=eq.${roomId}` }, () => void load())
       .on("postgres_changes", { event: "*", schema: "public", table: "sketchfy_room_members", filter: `room_id=eq.${roomId}` }, () => void load())
       .on("postgres_changes", { event: "*", schema: "public", table: "sketchfy_rounds", filter: `room_id=eq.${roomId}` }, () => void load())
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "sketchfy_messages", filter: `room_id=eq.${roomId}` }, () => void load())
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "sketchfy_messages", filter: `room_id=eq.${roomId}` }, (payload) => {
+        const message = payload.new as Partial<ChatMessage>;
+        if (!isCurrentGameSessionMessage({ game_session_id: message.game_session_id ?? null }, gameSessionIdRef.current)) return;
+        if (message.user_id && isEphemeralPlayerMessage({ user_id: message.user_id, type: message.type as ChatMessage["type"] })) {
+          showPlayerBubble(message.user_id, String(message.content ?? ""));
+        }
+        if (message.type === "correct" && message.user_id && message.round_id) {
+          showCorrectReaction({ roundId: message.round_id, userId: message.user_id, answer: String(message.content ?? ""), scoreDelta: Number(message.score_delta ?? 0) });
+        }
+        void load();
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "sketchfy_initial_quiz_rounds", filter: `room_id=eq.${roomId}` }, () => void load())
       .on("postgres_changes", { event: "*", schema: "public", table: "sketchfy_initial_quiz_answers" }, () => void load())
       .subscribe();
     return () => {
       void supabase.removeChannel(dbChannel);
     };
-  }, [load, roomId, user]);
+  }, [load, roomId, showCorrectReaction, showPlayerBubble, user]);
 
   useEffect(() => {
     if (!room || room.status !== "waiting" || !profile || !user || room.host_id !== user.id) {
@@ -283,6 +342,10 @@ export function RoomPage() {
           void load();
           return;
         }
+        if (payload.event === "correct_result") {
+          showCorrectReaction({ roundId: payload.roundId, userId: payload.userId, answer: payload.answer, scoreDelta: payload.scoreDelta });
+          return;
+        }
         if (payload.event === "stroke_points") { canvasReceivedLiveEventRef.current = true; canvasRef.current?.drawPoints(payload.points); }
         if (payload.event === "stroke_end") { canvasReceivedLiveEventRef.current = true; canvasRef.current?.commitStroke(payload.points); }
         if (payload.event === "undo") { canvasReceivedLiveEventRef.current = true; canvasRef.current?.undoStroke(); }
@@ -301,7 +364,7 @@ export function RoomPage() {
       realtimeRef.current = null;
       void realtime.close();
     };
-  }, [load, roomId, user]);
+  }, [load, roomId, showCorrectReaction, user]);
 
   useEffect(() => {
     if (import.meta.env.PROD && globalThis.location.hostname !== "127.0.0.1") return;
@@ -471,9 +534,9 @@ export function RoomPage() {
 
   const advanceRound = useCallback(async () => {
     if (!room || !round || !isHost || round.status !== "finished" || advancedRoundRef.current === round.id) return;
-    // A timeout deserves a short, shared reveal window before the host starts
-    // the next round.  Correct-answer finishes keep the existing fast flow.
+    // A finished round always keeps the result visible briefly on every client.
     if (timedOutRound && timeoutRevealCompleteRoundId !== round.id) return;
+    if (messages.some((message) => message.round_id === round.id && message.type === "correct" && message.is_correct) && correctDwellCompleteRoundId !== round.id) return;
     advancedRoundRef.current = round.id;
     // Realtime can deliver the finished round before the accompanying room
     // update. Re-read the authoritative state before issuing a transition so
@@ -495,7 +558,7 @@ export function RoomPage() {
       return;
     }
     if (isLastRound) navigateToResultOnce(room.id, "finish-game-success");
-  }, [room, round, isHost, navigateToResultOnce, t, timedOutRound, timeoutRevealCompleteRoundId]);
+  }, [room, round, isHost, navigateToResultOnce, t, timedOutRound, timeoutRevealCompleteRoundId, messages, correctDwellCompleteRoundId]);
 
   useEffect(() => {
     void advanceRound();
@@ -627,6 +690,8 @@ export function RoomPage() {
       } else {
         if (response?.is_correct && user) {
           setCorrectScore({ roundId: round.id, userId: user.id, scoreDelta: response.score_delta });
+          showCorrectReaction({ roundId: round.id, userId: user.id, answer: content, scoreDelta: response.score_delta });
+          await realtimeRef.current?.send({ event: "correct_result", userId: user.id, roundId: round.id, answer: content, scoreDelta: response.score_delta });
         }
         await load();
         if (user) await realtimeRef.current?.send({ event: "state_changed", userId: user.id });
@@ -635,23 +700,23 @@ export function RoomPage() {
   };
 
   const sendChatContent = async (content: string) => {
-    if (!content || !room) return;
-    await act(() => sendMessage(room.id, content));
+    if (!content || !room || !user) return;
+    setBusy(true);
+    const result = await sendMessage(room.id, content);
+    setBusy(false);
+    if (result.error) {
+      setError(roomError(result.error.message ?? "", t));
+      return;
+    }
+    showPlayerBubble(user.id, content);
+    await load();
+    await realtimeRef.current?.send({ event: "state_changed", userId: user.id });
   };
 
   const playerRows = useMemo(() => members.map((member) => ({
     ...member,
     profile: profiles[member.user_id],
   })), [members, profiles]);
-  const playerChatBubbles = useMemo(() => {
-    const latestByUserId = new Map<string, string>();
-    for (const message of [...messages].reverse()) {
-      if (!message.user_id || latestByUserId.has(message.user_id) || message.round_id !== round?.id) continue;
-      if (message.type !== "chat" && message.type !== "guess") continue;
-      latestByUserId.set(message.user_id, displayMessage(message, t));
-    }
-    return latestByUserId;
-  }, [messages, round?.id, t]);
   const inviteCandidates = useMemo(
     () => lobbyPeople.filter((person) => !members.some((member) => member.user_id === person.userId)),
     [lobbyPeople, members],
@@ -847,7 +912,7 @@ export function RoomPage() {
         <aside className="score-panel">
           <h2>{t("score")}</h2>
           {room.game_mode === "team" ? <div className="team-score-summary"><strong className="team-red-score">{t("teamRed")} {playerRows.filter((member) => member.team_key === "red").reduce((total, member) => total + member.score, 0)}</strong><strong className="team-blue-score">{t("teamBlue")} {playerRows.filter((member) => member.team_key === "blue").reduce((total, member) => total + member.score, 0)}</strong></div> : null}
-          {playerRows.map((member) => <div className={`${member.user_id === room.current_drawer_id ? "drawer" : ""} ${member.team_key ? `team-${member.team_key}` : ""}`} data-testid="score-row" data-player-name={member.profile?.nickname ?? ""} key={member.user_id}>{playerChatBubbles.get(member.user_id) ? <span className="player-chat-bubble" title={playerChatBubbles.get(member.user_id)}>{playerChatBubbles.get(member.user_id)}</span> : null}<Avatar seed={member.profile?.avatar_seed ?? member.user_id} size={34} label={member.profile?.nickname?.slice(0, 2) ?? "?"} /><span>{member.profile?.nickname ?? (member.is_bot ? t("practiceBot") : t("unknown"))}{member.team_key ? <small className={`team-badge ${member.team_key}`}>{t(member.team_key === "red" ? "teamRed" : "teamBlue")}</small> : member.is_bot ? <small className="bot-tag">BOT</small> : null}</span><strong>{member.score}</strong></div>)}
+          {playerRows.map((member) => <div className={`score-row ${member.user_id === room.current_drawer_id ? "drawer" : ""} ${correctReaction?.userId === member.user_id ? "just-correct" : ""} ${member.team_key ? `team-${member.team_key}` : ""}`} data-testid="score-row" data-player-name={member.profile?.nickname ?? ""} key={member.user_id}>{playerChatBubbles[member.user_id] ? <span className="player-chat-bubble" title={playerChatBubbles[member.user_id]}>{playerChatBubbles[member.user_id]}</span> : null}<Avatar seed={member.profile?.avatar_seed ?? member.user_id} size={34} label={member.profile?.nickname?.slice(0, 2) ?? "?"} /><span>{member.profile?.nickname ?? (member.is_bot ? t("practiceBot") : t("unknown"))}{member.user_id === room.current_drawer_id ? <small className="drawer-badge">{t("drawer")}</small> : null}{member.team_key ? <small className={`team-badge ${member.team_key}`}>{t(member.team_key === "red" ? "teamRed" : "teamBlue")}</small> : member.is_bot ? <small className="bot-tag">BOT</small> : null}</span><strong>{correctReaction?.userId === member.user_id ? `✓ +${correctReaction.scoreDelta}` : member.score}</strong></div>)}
           <small>{onlineCount} {t("online")}</small>
         </aside>
         <main className="game-canvas-area">
@@ -888,6 +953,7 @@ export function RoomPage() {
         />
         {localizedHint ? <LocalizedLearningHint hint={localizedHint} /> : null}
       </div>
+      {correctReaction ? <div className="correct-reaction" role="status" aria-live="assertive" data-testid="correct-reaction"><strong>🎉 {profiles[correctReaction.userId]?.nickname ?? t("guesser")} {t("correct")}</strong><span>{correctReaction.answer}</span><small>+{correctReaction.scoreDelta}</small></div> : null}
       {initialQuiz && initialQuiz.status === "active" ? <InitialQuizPanel currentUserId={user?.id} onSubmit={submitInitialQuiz} quiz={initialQuiz} submitting={busy} t={t} /> : null}
       {error ? <p className="error game-error" role="alert">{error}</p> : null}
       {leaveDialog}

@@ -209,7 +209,7 @@ export async function getMyActiveRoom(): Promise<ApiResponse<RoomState | null>> 
 export function getRoom(roomId: string) {
   return supabase
     .from("sketchfy_rooms")
-    .select("id,code,name,host_id,status,visibility,max_players,rounds_total,round_seconds,category,current_round,current_drawer_id,current_round_id,started_at,finished_at,created_at,language,region,quick_match,game_mode,learning_level,allow_translation_answer,hint_mode")
+    .select("id,code,name,host_id,status,visibility,max_players,rounds_total,round_seconds,category,current_round,current_drawer_id,current_round_id,current_game_session_id,started_at,finished_at,created_at,language,region,quick_match,game_mode,learning_level,allow_translation_answer,hint_mode")
     .eq("id", roomId)
     .single() as unknown as ApiResult<RoomState>;
 }
@@ -348,14 +348,15 @@ export function sendMessage(roomId: string, content: string) {
   return supabase.rpc("sketchfy_send_message", { p_room_id: roomId, p_content: content }) as ApiResult<number>;
 }
 
-export function getMessages(roomId: string) {
-  return supabase
+export function getMessages(roomId: string, gameSessionId: string | null) {
+  const query = supabase
     .from("sketchfy_messages")
-    .select("id,room_id,round_id,user_id,type,content,is_correct,created_at")
-    .eq("room_id", roomId)
-    // A room transcript belongs to the room session.  Do not silently drop
-    // earlier messages after a busy round; the chat panel itself is scrollable.
-    .order("created_at") as unknown as ApiResult<ChatMessage[]>;
+    .select("id,room_id,game_session_id,round_id,user_id,type,content,is_correct,score_delta,created_at")
+    .eq("room_id", roomId);
+  const scopedQuery = gameSessionId
+    ? query.eq("game_session_id", gameSessionId)
+    : query.is("game_session_id", null);
+  return scopedQuery.order("created_at") as unknown as ApiResult<ChatMessage[]>;
 }
 
 export function getGameResult(roomId: string) {
