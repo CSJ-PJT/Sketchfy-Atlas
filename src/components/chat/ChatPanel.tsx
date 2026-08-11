@@ -188,9 +188,7 @@ export function ChatPanel({
             const isSystem = kind === "system";
             const isCorrect = kind === "correct";
             const scoreDelta = isCorrect
-              && correctScore?.roundId === message.round_id
-              && correctScore.userId === message.user_id
-              ? correctScore.scoreDelta
+              ? message.score_delta ?? (correctScore?.roundId === message.round_id && correctScore.userId === message.user_id ? correctScore.scoreDelta : null)
               : null;
 
             if (isSystem) {
