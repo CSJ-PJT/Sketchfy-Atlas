@@ -953,7 +953,7 @@ export function RoomPage() {
         />
         {localizedHint ? <LocalizedLearningHint hint={localizedHint} /> : null}
       </div>
-      {correctReaction ? <div className="correct-reaction" role="status" aria-live="assertive" data-testid="correct-reaction"><strong>🎉 {profiles[correctReaction.userId]?.nickname ?? t("guesser")} {t("correct")}</strong><span>{correctReaction.answer}</span><small>+{correctReaction.scoreDelta}</small></div> : null}
+      {correctReaction ? <div className="correct-reaction" role="status" aria-live="assertive" aria-atomic="true" aria-label={`${profiles[correctReaction.userId]?.nickname ?? t("guesser")} ${t("correct")}: ${correctReaction.answer}, +${correctReaction.scoreDelta}`} data-testid="correct-reaction"><strong>🎉 {profiles[correctReaction.userId]?.nickname ?? t("guesser")} {t("correct")}</strong><span>{correctReaction.answer}</span><small>+{correctReaction.scoreDelta}</small></div> : null}
       {initialQuiz && initialQuiz.status === "active" ? <InitialQuizPanel currentUserId={user?.id} onSubmit={submitInitialQuiz} quiz={initialQuiz} submitting={busy} t={t} /> : null}
       {error ? <p className="error game-error" role="alert">{error}</p> : null}
       {leaveDialog}
