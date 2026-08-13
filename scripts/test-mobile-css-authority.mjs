@@ -99,6 +99,8 @@ function sourceCheck() {
     /grid-template-areas\s*:\s*["']score["']\s*["']canvas["']\s*["']chat["']/,
     /height\s*:\s*clamp\(180px,28dvh,260px\)/,
     /\.chat-message-list\{[^}]*overflow\s*:\s*auto/s,
+    /\.live-game\{[^}]*height\s*:\s*100%!important/s,
+    /\.game-hud \.word-panel\{[^}]*display\s*:\s*grid!important/s,
     /\.initial-quiz-game__layout\{[^}]*clamp\(180px,28dvh,260px\)/s,
   ];
   if (required.some((pattern) => !pattern.test(authority))) throw new Error("AUTHORITY_CONTRACT_MISSING");
