@@ -536,7 +536,10 @@ export function RoomPage() {
     if (!room || !round || !isHost || round.status !== "finished" || advancedRoundRef.current === round.id) return;
     // A finished round always keeps the result visible briefly on every client.
     if (timedOutRound && timeoutRevealCompleteRoundId !== round.id) return;
-    if (messages.some((message) => message.round_id === round.id && message.type === "correct" && message.is_correct) && correctDwellCompleteRoundId !== round.id) return;
+    // A persisted correct message can be loaded after a host reconnect.  It
+    // must not recreate a dwell gate whose overlay was never mounted in this
+    // client; only an actively displayed reaction delays this transition.
+    if (correctReaction?.roundId === round.id && correctDwellCompleteRoundId !== round.id) return;
     advancedRoundRef.current = round.id;
     // Realtime can deliver the finished round before the accompanying room
     // update. Re-read the authoritative state before issuing a transition so
@@ -558,7 +561,7 @@ export function RoomPage() {
       return;
     }
     if (isLastRound) navigateToResultOnce(room.id, "finish-game-success");
-  }, [room, round, isHost, navigateToResultOnce, t, timedOutRound, timeoutRevealCompleteRoundId, messages, correctDwellCompleteRoundId]);
+  }, [room, round, isHost, navigateToResultOnce, t, timedOutRound, timeoutRevealCompleteRoundId, correctReaction, correctDwellCompleteRoundId]);
 
   useEffect(() => {
     void advanceRound();
