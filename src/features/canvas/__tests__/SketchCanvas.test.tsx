@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SketchCanvas } from "../SketchCanvas";
+import { getCanvasFit, SketchCanvas } from "../SketchCanvas";
 
 const toolLabels = {
   pen: "Pen",
@@ -59,5 +59,20 @@ describe("SketchCanvas touch input", () => {
     expect(canvas.dispatchEvent(touchMove)).toBe(false);
 
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 80, clientY: 20, pressure: 1 });
+  });
+});
+
+describe("SketchCanvas remote coordinate space", () => {
+  it("fits a complete 4:3 canvas inside portrait and landscape spaces", () => {
+    const portrait = getCanvasFit(300, 500);
+    const landscape = getCanvasFit(500, 300);
+
+    expect(portrait).toEqual({ width: 300, height: 225 });
+    expect(landscape).toEqual({ width: 400, height: 300 });
+    expect(portrait.width / portrait.height).toBeCloseTo(landscape.width / landscape.height);
+    expect(portrait.width).toBeLessThanOrEqual(300);
+    expect(portrait.height).toBeLessThanOrEqual(500);
+    expect(landscape.width).toBeLessThanOrEqual(500);
+    expect(landscape.height).toBeLessThanOrEqual(300);
   });
 });

@@ -66,6 +66,36 @@ async function draw(page: Page, y: number) {
   await page.mouse.up();
 }
 
+async function drawSquare(page: Page) {
+  const box = await page.getByTestId("sketch-canvas").boundingBox();
+  if (!box) throw new Error("Canvas missing");
+  const viewport = { x: box.x, y: box.y, width: box.width, height: box.height };
+  const side = Math.min(viewport.width, viewport.height) * 0.3;
+  const left = viewport.x + viewport.width * 0.2;
+  const top = viewport.y + viewport.height * 0.2;
+  await page.mouse.move(left, top);
+  await page.mouse.down();
+  for (const [x, y] of [[left + side, top], [left + side, top + side], [left, top + side], [left, top]]) {
+    await page.mouse.move(x, y, { steps: 5 });
+  }
+  await page.mouse.up();
+}
+
+async function inkBounds(page: Page) {
+  return page.getByTestId("sketch-canvas").evaluate((canvas) => {
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("2D context unavailable");
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let minX = canvas.width, minY = canvas.height, maxX = -1, maxY = -1;
+    for (let y = 0; y < canvas.height; y += 1) for (let x = 0; x < canvas.width; x += 1) {
+      const index = (y * canvas.width + x) * 4;
+      if (pixels[index + 3] === 0) continue;
+      minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+    }
+    return { width: Math.max(0, maxX - minX + 1), height: Math.max(0, maxY - minY + 1) };
+  });
+}
+
 async function expectPixelIncrease(page: Page, y: number, baseline: number, field: "nonBackground" | "red" = "nonBackground") {
   await expect.poll(async () => (await stats(page, y))[field], { timeout: 12_000 }).toBeGreaterThan(baseline + (field === "red" ? 10 : 20));
 }
@@ -115,7 +145,8 @@ test("remote stroke final transport @remote-stroke", async ({ browser, baseURL }
   a.nickname = `Drawer${suffix}`;
   b.nickname = `Guesser${suffix}`;
   const options = { viewport: testInfo.project.use.viewport as { width: number; height: number }, locale: "ko-KR", timezoneId: "Asia/Seoul" };
-  const contextA = await browser.newContext(options); const contextB = await browser.newContext(options);
+  const contextA = await browser.newContext({ ...options, viewport: { width: 430, height: 932 } });
+  const contextB = await browser.newContext(options);
   const pageA = await contextA.newPage(); const pageB = await contextB.newPage();
   const completedSteps: string[] = [];
   let cleanupCompleted = false;
@@ -127,7 +158,7 @@ test("remote stroke final transport @remote-stroke", async ({ browser, baseURL }
     const modal = pageA.getByTestId("create-room-modal"); await expect(modal).toBeVisible();
     await modal.locator("input").first().fill(`Remote ${suffix}`);
     const numeric = modal.locator('input[inputmode="numeric"]');
-    await numeric.nth(0).fill("2"); await numeric.nth(1).fill("1"); await numeric.nth(2).fill("60");
+    await numeric.nth(0).fill("2"); await numeric.nth(1).fill("1"); await numeric.nth(2).fill("180");
     await modal.locator('button[type="submit"]').click();
     await pageA.waitForURL(/\/room\//, { timeout: 20_000 });
     const roomId = new URL(pageA.url()).pathname.split("/").at(-1)!;
@@ -147,6 +178,20 @@ test("remote stroke final transport @remote-stroke", async ({ browser, baseURL }
 
     const drawer = await pageA.getByTestId("word-panel").getAttribute("data-role") === "drawer" ? pageA : pageB;
     const guesser = drawer === pageA ? pageB : pageA;
+    await test.step("S6 iPhone receiver preserves drawing aspect ratio", async () => {
+      await drawer.locator(".canvas-toolbar button").last().click();
+      await expect.poll(async () => (await inkBounds(guesser)).width, { timeout: 12_000 }).toBe(0);
+      const ends = await remoteEndCount(guesser);
+      await drawSquare(drawer);
+      await expectRemoteStrokeEnd(guesser, ends);
+      const receiver = await inkBounds(guesser);
+      expect(receiver.width).toBeGreaterThan(40);
+      expect(receiver.height).toBeGreaterThan(40);
+      expect(receiver.width / receiver.height).toBeGreaterThan(0.85);
+      expect(receiver.width / receiver.height).toBeLessThan(1.15);
+      completedSteps.push("S6");
+    });
+    if (process.env.REMOTE_STROKE_ASPECT_ONLY === "1") return;
     await test.step("S1 basic black stroke", async () => {
       const senderBefore = await stats(drawer, 0.2); const receiverBefore = await stats(guesser, 0.2); const ends = await remoteEndCount(guesser);
       await draw(drawer, 0.2);

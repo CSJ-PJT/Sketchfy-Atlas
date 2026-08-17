@@ -2,6 +2,16 @@ import { Brush, Eraser, PenLine, Trash2, Undo2 } from "lucide-react";
 import { forwardRef, type CSSProperties, type PointerEvent, type TouchEvent as ReactTouchEvent, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { PointerEventData, ToolType } from "../../types/domain";
 
+const DRAWING_ASPECT_RATIO = 4 / 3;
+
+export function getCanvasFit(width: number, height: number) {
+  if (width <= 0 || height <= 0) return { width: 0, height: 0 };
+  if (width / height > DRAWING_ASPECT_RATIO) {
+    return { width: height * DRAWING_ASPECT_RATIO, height };
+  }
+  return { width, height: width / DRAWING_ASPECT_RATIO };
+}
+
 export type SketchCanvasHandle = {
   drawPoints: (points: PointerEventData[]) => void;
   commitStroke: (points: PointerEventData[]) => void;
@@ -37,6 +47,7 @@ export const SketchCanvas = forwardRef<SketchCanvasHandle, SketchCanvasProps>(fu
   ref,
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const historyRef = useRef<PointerEventData[][]>([]);
   const pendingRemoteStrokeRef = useRef<PointerEventData[]>([]);
   const pathRef = useRef<PointerEventData[]>([]);
@@ -66,7 +77,9 @@ export const SketchCanvas = forwardRef<SketchCanvasHandle, SketchCanvasProps>(fu
     context.lineJoin = "round";
     context.beginPath();
     context.moveTo(first.x * canvas.clientWidth, first.y * canvas.clientHeight);
-    for (const point of points.slice(1)) context.lineTo(point.x * canvas.clientWidth, point.y * canvas.clientHeight);
+    for (const point of points.slice(1)) {
+      context.lineTo(point.x * canvas.clientWidth, point.y * canvas.clientHeight);
+    }
     context.stroke();
     if (trackRemote) {
       const pending = pendingRemoteStrokeRef.current;
@@ -96,6 +109,11 @@ export const SketchCanvas = forwardRef<SketchCanvasHandle, SketchCanvasProps>(fu
   const resize = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const available = viewportRef.current?.getBoundingClientRect();
+    if (!available) return;
+    const fit = getCanvasFit(available.width, available.height);
+    canvas.style.setProperty("width", `${fit.width}px`, "important");
+    canvas.style.setProperty("height", `${fit.height}px`, "important");
     const bounds = canvas.getBoundingClientRect();
     const ratio = window.devicePixelRatio || 1;
     const nextWidth = Math.max(1, Math.round(bounds.width * ratio));
@@ -287,10 +305,10 @@ export const SketchCanvas = forwardRef<SketchCanvasHandle, SketchCanvasProps>(fu
 
   useEffect(() => {
     resize();
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const viewport = viewportRef.current;
+    if (!viewport) return;
     const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
+    observer.observe(viewport);
     return () => observer.disconnect();
   }, []);
 
@@ -319,21 +337,23 @@ export const SketchCanvas = forwardRef<SketchCanvasHandle, SketchCanvasProps>(fu
           <button className="tool-button icon-tool" type="button" aria-label={toolLabels.clear} title={toolLabels.clear} onClick={clear}><Trash2 aria-hidden="true" /></button>
         </div>
       ) : null}
-      <canvas
-        ref={canvasRef}
-        data-testid="sketch-canvas"
-        className="sketch-canvas"
-        style={{ touchAction: "none", WebkitUserSelect: "none", userSelect: "none" }}
-        onPointerDown={pointerDown}
-        onPointerMove={pointerMove}
-        onPointerUp={pointerUp}
-        onPointerCancel={pointerUp}
-        onTouchStart={touchStart}
-        onTouchMove={touchMove}
-        onTouchEnd={touchEnd}
-        onTouchCancel={touchEnd}
-        onContextMenu={(event) => event.preventDefault()}
-      />
+      <div ref={viewportRef} data-testid="sketch-canvas-viewport" style={{ display: "flex", alignItems: "center", justifyContent: "center", minWidth: 0, minHeight: 0, overflow: "hidden" }}>
+        <canvas
+          ref={canvasRef}
+          data-testid="sketch-canvas"
+          className="sketch-canvas"
+          style={{ flex: "none", touchAction: "none", WebkitUserSelect: "none", userSelect: "none" }}
+          onPointerDown={pointerDown}
+          onPointerMove={pointerMove}
+          onPointerUp={pointerUp}
+          onPointerCancel={pointerUp}
+          onTouchStart={touchStart}
+          onTouchMove={touchMove}
+          onTouchEnd={touchEnd}
+          onTouchCancel={touchEnd}
+          onContextMenu={(event) => event.preventDefault()}
+        />
+      </div>
     </section>
   );
 });
