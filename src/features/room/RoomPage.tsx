@@ -110,6 +110,7 @@ export function RoomPage() {
   const [initialQuiz, setInitialQuiz] = useState<InitialQuizState | null>(null);
   const [initialQuizLoadFailed, setInitialQuizLoadFailed] = useState(false);
   const [correctScore, setCorrectScore] = useState<{ roundId: string; userId: string; scoreDelta: number } | null>(null);
+  const [answerFeedback, setAnswerFeedback] = useState<{ roundId: string; kind: "correct" | "wrong"; text: string } | null>(null);
   const [playerChatBubbles, setPlayerChatBubbles] = useState<Record<string, string>>({});
   const [correctReaction, setCorrectReaction] = useState<{ roundId: string; userId: string; answer: string; scoreDelta: number } | null>(null);
   const [correctDwellCompleteRoundId, setCorrectDwellCompleteRoundId] = useState<string | null>(null);
@@ -147,6 +148,7 @@ export function RoomPage() {
   const botGuessRoundRef = useRef<string | null>(null);
   const gameSessionIdRef = useRef<string | null>(null);
   const bubbleTimersRef = useRef<Map<string, number>>(new Map());
+  const answerFeedbackTimerRef = useRef<number | null>(null);
   const correctReactionRoundRef = useRef<string | null>(null);
 
   const clearPlayerBubbles = useCallback(() => {
@@ -168,6 +170,15 @@ export function RoomPage() {
       });
     }, 1800);
     bubbleTimersRef.current.set(userId, timer);
+  }, []);
+
+  const showAnswerFeedback = useCallback((feedback: { roundId: string; kind: "correct" | "wrong"; text: string }) => {
+    if (answerFeedbackTimerRef.current !== null) window.clearTimeout(answerFeedbackTimerRef.current);
+    setAnswerFeedback(feedback);
+    answerFeedbackTimerRef.current = window.setTimeout(() => {
+      answerFeedbackTimerRef.current = null;
+      setAnswerFeedback((current) => current?.roundId === feedback.roundId ? null : current);
+    }, feedback.kind === "wrong" ? 2400 : 1900);
   }, []);
 
   const showCorrectReaction = useCallback((result: { roundId: string; userId: string; answer: string; scoreDelta: number }) => {
@@ -262,9 +273,15 @@ export function RoomPage() {
     correctReactionRoundRef.current = null;
     setCorrectReaction(null);
     setCorrectDwellCompleteRoundId(null);
+    if (answerFeedbackTimerRef.current !== null) window.clearTimeout(answerFeedbackTimerRef.current);
+    answerFeedbackTimerRef.current = null;
+    setAnswerFeedback(null);
   }, [clearPlayerBubbles, room?.current_game_session_id, round?.id]);
 
-  useEffect(() => () => clearPlayerBubbles(), [clearPlayerBubbles]);
+  useEffect(() => () => {
+    clearPlayerBubbles();
+    if (answerFeedbackTimerRef.current !== null) window.clearTimeout(answerFeedbackTimerRef.current);
+  }, [clearPlayerBubbles]);
 
   useEffect(() => {
     if (!initialQuiz || initialQuiz.status !== "active") return;
@@ -693,8 +710,11 @@ export function RoomPage() {
       } else {
         if (response?.is_correct && user) {
           setCorrectScore({ roundId: round.id, userId: user.id, scoreDelta: response.score_delta });
+          showAnswerFeedback({ roundId: round.id, kind: "correct", text: `${t("correct")} +${response.score_delta}` });
           showCorrectReaction({ roundId: round.id, userId: user.id, answer: content, scoreDelta: response.score_delta });
           await realtimeRef.current?.send({ event: "correct_result", userId: user.id, roundId: round.id, answer: content, scoreDelta: response.score_delta });
+        } else {
+          showAnswerFeedback({ roundId: round.id, kind: "wrong", text: t("notCorrect") });
         }
         await load();
         if (user) await realtimeRef.current?.send({ event: "state_changed", userId: user.id });
@@ -915,7 +935,11 @@ export function RoomPage() {
         <aside className="score-panel">
           <h2>{t("score")}</h2>
           {room.game_mode === "team" ? <div className="team-score-summary"><strong className="team-red-score">{t("teamRed")} {playerRows.filter((member) => member.team_key === "red").reduce((total, member) => total + member.score, 0)}</strong><strong className="team-blue-score">{t("teamBlue")} {playerRows.filter((member) => member.team_key === "blue").reduce((total, member) => total + member.score, 0)}</strong></div> : null}
-          {playerRows.map((member) => <div className={`score-row ${member.user_id === room.current_drawer_id ? "drawer" : ""} ${correctReaction?.userId === member.user_id ? "just-correct" : ""} ${member.team_key ? `team-${member.team_key}` : ""}`} data-testid="score-row" data-player-name={member.profile?.nickname ?? ""} key={member.user_id}>{playerChatBubbles[member.user_id] ? <span className="player-chat-bubble" title={playerChatBubbles[member.user_id]}>{playerChatBubbles[member.user_id]}</span> : null}<Avatar seed={member.profile?.avatar_seed ?? member.user_id} size={34} label={member.profile?.nickname?.slice(0, 2) ?? "?"} /><span>{member.profile?.nickname ?? (member.is_bot ? t("practiceBot") : t("unknown"))}{member.user_id === room.current_drawer_id ? <small className="drawer-badge">{t("drawer")}</small> : null}{member.team_key ? <small className={`team-badge ${member.team_key}`}>{t(member.team_key === "red" ? "teamRed" : "teamBlue")}</small> : member.is_bot ? <small className="bot-tag">BOT</small> : null}</span><strong>{correctReaction?.userId === member.user_id ? `✓ +${correctReaction.scoreDelta}` : member.score}</strong></div>)}
+          {playerRows.map((member) => {
+            const nickname = member.profile?.nickname ?? (member.is_bot ? t("practiceBot") : t("unknown"));
+            const bubble = playerChatBubbles[member.user_id];
+            return <div className={`score-row ${bubble ? "has-chat-bubble" : ""} ${member.user_id === room.current_drawer_id ? "drawer" : ""} ${correctReaction?.userId === member.user_id ? "just-correct" : ""} ${member.team_key ? `team-${member.team_key}` : ""}`} data-testid="score-row" data-player-name={member.profile?.nickname ?? ""} data-player-id={member.user_id} key={member.user_id}><Avatar seed={member.profile?.avatar_seed ?? member.user_id} size={34} label={member.profile?.nickname?.slice(0, 2) ?? "?"} /><span>{nickname}{member.user_id === room.current_drawer_id ? <small className="drawer-badge">{t("drawer")}</small> : null}{member.team_key ? <small className={`team-badge ${member.team_key}`}>{t(member.team_key === "red" ? "teamRed" : "teamBlue")}</small> : member.is_bot ? <small className="bot-tag">BOT</small> : null}</span><strong>{correctReaction?.userId === member.user_id ? `✓ +${correctReaction.scoreDelta}` : member.score}</strong>{bubble ? <span className="player-chat-bubble" data-testid="player-chat-bubble" title={`${nickname}: ${bubble}`}><b>{nickname}</b><span>{bubble}</span></span> : null}</div>;
+          })}
           <small>{onlineCount} {t("online")}</small>
         </aside>
         <main className="game-canvas-area">
@@ -933,6 +957,7 @@ export function RoomPage() {
           />
         </main>
         <ChatPanel
+          answerFeedback={answerFeedback && answerFeedback.roundId === round?.id ? answerFeedback : null}
           answerContextId={round?.id}
           answerDisabled={!round || round.status !== "drawing" || (timerRoundId === round.id && secondsLeft <= 0)}
           answerPlaceholder={isKoreanMode ? t("answerInputKoreanPlaceholder") : t("guessPlaceholder")}

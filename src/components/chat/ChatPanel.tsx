@@ -8,6 +8,7 @@ type ChatTab = "chat" | "answer";
 type ChatVariant = "waiting" | "game";
 
 type ChatPanelProps = {
+  answerFeedback?: { kind: "correct" | "wrong"; text: string } | null;
   answerDisabled?: boolean;
   answerContextId?: string | null;
   answerPlaceholder: string;
@@ -63,6 +64,7 @@ function isSameSpeaker(previous: ChatMessage | undefined, current: ChatMessage) 
 }
 
 export function ChatPanel({
+  answerFeedback = null,
   answerDisabled = false,
   answerContextId = null,
   answerPlaceholder,
@@ -215,6 +217,17 @@ export function ChatPanel({
       </div>
 
       <form className="chat-composer" onSubmit={submit}>
+        {answerMode && answerFeedback ? (
+          <div
+            className={`answer-feedback answer-feedback--${answerFeedback.kind}`}
+            data-testid="answer-feedback"
+            role="status"
+            aria-live="polite"
+          >
+            {answerFeedback.kind === "correct" ? <CheckCircle2 size={16} aria-hidden="true" /> : null}
+            <strong>{answerFeedback.text}</strong>
+          </div>
+        ) : null}
         <label className="sr-only" htmlFor={`chat-composer-${variant}`}>{panelLabel}</label>
         <input id={`chat-composer-${variant}`} className="input" value={draft} maxLength={240} disabled={composerDisabled} onChange={(event) => setDraft(event.target.value)} placeholder={answerMode ? answerPlaceholder : t("chatPlaceholder")} />
         <button className="btn btn-primary" type="submit" disabled={composerDisabled || !draft.trim()} aria-label={answerMode ? t("submitGuess") : t("send")}><Send size={18} aria-hidden="true" /></button>

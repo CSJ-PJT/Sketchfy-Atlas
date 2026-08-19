@@ -104,25 +104,23 @@ export async function updateSession(session, sessionPath = SESSION_PATH) {
   await writePrivateJson(sessionPath, session);
 }
 
-export async function createTempUsers(config, sessionPath = SESSION_PATH, { persistSession = true } = {}) {
+export async function createTempUsers(config, sessionPath = SESSION_PATH, { persistSession = true, userCount = 2 } = {}) {
+  if (!Number.isInteger(userCount) || userCount < 2 || userCount > 6) {
+    throw new Error("TEMP_USER_COUNT_MUST_BE_2_TO_6");
+  }
   const runId = runStamp();
   const mailStamp = runId.replace("-", "_");
-  const users = [
-    {
-      role: "a",
-      email: `sketchfy_browser_e2e_a_${mailStamp}@example.test`,
+  const nicknames = ["민준", "Alex", "하늘", "Mina", "도윤", "Sora"];
+  const users = Array.from({ length: userCount }, (_, index) => {
+    const role = String.fromCharCode("a".charCodeAt(0) + index);
+    return {
+      role,
+      email: `sketchfy_browser_e2e_${role}_${mailStamp}@example.test`,
       password: strongPassword(),
-      nickname: "민준",
+      nickname: nicknames[index],
       preferredLanguage: "ko",
-    },
-    {
-      role: "b",
-      email: `sketchfy_browser_e2e_b_${mailStamp}@example.test`,
-      password: strongPassword(),
-      nickname: "Alex",
-      preferredLanguage: "ko",
-    },
-  ];
+    };
+  });
   const createdIds = [];
 
   try {

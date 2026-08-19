@@ -97,6 +97,32 @@ describe("ChatPanel", () => {
     await waitFor(() => expect(onSubmitAnswer).toHaveBeenCalledWith("market"));
   });
 
+  it("shows explicit correct and wrong answer feedback in the answer composer", () => {
+    const commonProps = {
+      answerPlaceholder: "Answer in Korean.",
+      currentUserId: "me",
+      formatMessage: (message: ChatMessage) => message.content,
+      language: "ko",
+      members: [],
+      messages: [],
+      onSendChat: async () => undefined,
+      onSubmitAnswer: async () => undefined,
+      preferAnswerTab: true,
+      profiles: {},
+      showAnswerTab: true,
+      t: (key: string) => labels[key] ?? key,
+      variant: "game" as const,
+    };
+    const view = render(<ChatPanel {...commonProps} answerFeedback={{ kind: "wrong", text: "Not correct." }} />);
+
+    expect(screen.getByTestId("answer-feedback").textContent).toContain("Not correct.");
+    expect(screen.getByTestId("answer-feedback").className).toContain("answer-feedback--wrong");
+
+    view.rerender(<ChatPanel {...commonProps} answerFeedback={{ kind: "correct", text: "Correct! +180" }} />);
+    expect(screen.getByTestId("answer-feedback").textContent).toContain("Correct! +180");
+    expect(screen.getByTestId("answer-feedback").className).toContain("answer-feedback--correct");
+  });
+
   it("keeps a reader's scroll position and offers a new-message control", async () => {
     const view = render(
       <ChatPanel
