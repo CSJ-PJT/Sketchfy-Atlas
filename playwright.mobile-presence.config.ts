@@ -1,5 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
+const remoteBaseUrl = process.env.SKETCHFY_MOBILE_TEST_BASE_URL;
+
 export default defineConfig({
   testDir: "./tests/e2e",
   testMatch: "mobile-presence-feedback.spec.ts",
@@ -8,12 +10,12 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"]],
   use: {
-    baseURL: "http://127.0.0.1:4318/sketchfy",
+    baseURL: remoteBaseUrl ?? "http://127.0.0.1:4318/sketchfy",
     browserName: "chromium",
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
-  webServer: {
+  webServer: remoteBaseUrl ? undefined : {
     command: "npm.cmd exec vite preview -- --host 127.0.0.1 --port 4318 --strictPort --base /sketchfy/",
     url: "http://127.0.0.1:4318/sketchfy/",
     reuseExistingServer: false,
