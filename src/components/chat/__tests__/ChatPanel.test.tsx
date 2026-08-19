@@ -113,14 +113,20 @@ describe("ChatPanel", () => {
       t: (key: string) => labels[key] ?? key,
       variant: "game" as const,
     };
-    const view = render(<ChatPanel {...commonProps} answerFeedback={{ kind: "wrong", text: "Not correct." }} />);
+    const view = render(<ChatPanel {...commonProps} answerFeedback={{ id: 1, kind: "wrong", text: "Not correct." }} />);
 
-    expect(screen.getByTestId("answer-feedback").textContent).toContain("Not correct.");
-    expect(screen.getByTestId("answer-feedback").className).toContain("answer-feedback--wrong");
+    const firstWrongFeedback = screen.getByTestId("answer-feedback");
+    expect(firstWrongFeedback.textContent).toContain("Not correct.");
+    expect(firstWrongFeedback.className).toContain("answer-feedback--wrong");
+    expect(firstWrongFeedback.dataset.feedbackKind).toBe("wrong");
 
-    view.rerender(<ChatPanel {...commonProps} answerFeedback={{ kind: "correct", text: "Correct! +180" }} />);
+    view.rerender(<ChatPanel {...commonProps} answerFeedback={{ id: 2, kind: "wrong", text: "Not correct." }} />);
+    expect(screen.getByTestId("answer-feedback")).not.toBe(firstWrongFeedback);
+
+    view.rerender(<ChatPanel {...commonProps} answerFeedback={{ id: 3, kind: "correct", text: "Correct! +180" }} />);
     expect(screen.getByTestId("answer-feedback").textContent).toContain("Correct! +180");
     expect(screen.getByTestId("answer-feedback").className).toContain("answer-feedback--correct");
+    expect(screen.getByTestId("answer-feedback").dataset.feedbackKind).toBe("correct");
   });
 
   it("keeps a reader's scroll position and offers a new-message control", async () => {

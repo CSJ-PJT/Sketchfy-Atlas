@@ -110,7 +110,7 @@ export function RoomPage() {
   const [initialQuiz, setInitialQuiz] = useState<InitialQuizState | null>(null);
   const [initialQuizLoadFailed, setInitialQuizLoadFailed] = useState(false);
   const [correctScore, setCorrectScore] = useState<{ roundId: string; userId: string; scoreDelta: number } | null>(null);
-  const [answerFeedback, setAnswerFeedback] = useState<{ roundId: string; kind: "correct" | "wrong"; text: string } | null>(null);
+  const [answerFeedback, setAnswerFeedback] = useState<{ id: number; roundId: string; kind: "correct" | "wrong"; text: string } | null>(null);
   const [playerChatBubbles, setPlayerChatBubbles] = useState<Record<string, string>>({});
   const [correctReaction, setCorrectReaction] = useState<{ roundId: string; userId: string; answer: string; scoreDelta: number } | null>(null);
   const [correctDwellCompleteRoundId, setCorrectDwellCompleteRoundId] = useState<string | null>(null);
@@ -149,6 +149,7 @@ export function RoomPage() {
   const gameSessionIdRef = useRef<string | null>(null);
   const bubbleTimersRef = useRef<Map<string, number>>(new Map());
   const answerFeedbackTimerRef = useRef<number | null>(null);
+  const answerFeedbackSequenceRef = useRef(0);
   const correctReactionRoundRef = useRef<string | null>(null);
 
   const clearPlayerBubbles = useCallback(() => {
@@ -174,10 +175,12 @@ export function RoomPage() {
 
   const showAnswerFeedback = useCallback((feedback: { roundId: string; kind: "correct" | "wrong"; text: string }) => {
     if (answerFeedbackTimerRef.current !== null) window.clearTimeout(answerFeedbackTimerRef.current);
-    setAnswerFeedback(feedback);
+    answerFeedbackSequenceRef.current += 1;
+    const nextFeedback = { ...feedback, id: answerFeedbackSequenceRef.current };
+    setAnswerFeedback(nextFeedback);
     answerFeedbackTimerRef.current = window.setTimeout(() => {
       answerFeedbackTimerRef.current = null;
-      setAnswerFeedback((current) => current?.roundId === feedback.roundId ? null : current);
+      setAnswerFeedback((current) => current?.id === nextFeedback.id ? null : current);
     }, feedback.kind === "wrong" ? 2400 : 1900);
   }, []);
 

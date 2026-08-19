@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronDown, MessageCircle, Send, Sparkles } from "lucide-react";
+import { CheckCircle2, ChevronDown, MessageCircle, Send, Sparkles, XCircle } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { Avatar } from "../game/Avatar";
@@ -8,7 +8,7 @@ type ChatTab = "chat" | "answer";
 type ChatVariant = "waiting" | "game";
 
 type ChatPanelProps = {
-  answerFeedback?: { kind: "correct" | "wrong"; text: string } | null;
+  answerFeedback?: { id?: number; kind: "correct" | "wrong"; text: string } | null;
   answerDisabled?: boolean;
   answerContextId?: string | null;
   answerPlaceholder: string;
@@ -219,12 +219,14 @@ export function ChatPanel({
       <form className="chat-composer" onSubmit={submit}>
         {answerMode && answerFeedback ? (
           <div
+            key={answerFeedback.id ?? `${answerFeedback.kind}-${answerFeedback.text}`}
             className={`answer-feedback answer-feedback--${answerFeedback.kind}`}
             data-testid="answer-feedback"
+            data-feedback-kind={answerFeedback.kind}
             role="status"
             aria-live="polite"
           >
-            {answerFeedback.kind === "correct" ? <CheckCircle2 size={16} aria-hidden="true" /> : null}
+            {answerFeedback.kind === "correct" ? <CheckCircle2 size={16} aria-hidden="true" /> : <XCircle size={16} aria-hidden="true" />}
             <strong>{answerFeedback.text}</strong>
           </div>
         ) : null}
