@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getCanvasFit, SketchCanvas } from "../SketchCanvas";
 
@@ -37,6 +37,7 @@ describe("SketchCanvas touch input", () => {
   });
 
   afterEach(() => {
+    cleanup();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -59,6 +60,15 @@ describe("SketchCanvas touch input", () => {
     expect(canvas.dispatchEvent(touchMove)).toBe(false);
 
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 80, clientY: 20, pressure: 1 });
+  });
+
+  it("keeps the full canvas in the flexible board row for readonly guessers", () => {
+    render(
+      <SketchCanvas readonly brushColor="#111827" brushSize={4} toolLabels={toolLabels} onUndo={() => undefined} onClear={() => undefined} />,
+    );
+
+    const viewport = screen.getByTestId("sketch-canvas-viewport");
+    expect(viewport).toHaveStyle({ gridRow: "2", width: "100%", height: "100%" });
   });
 });
 

@@ -23,6 +23,11 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+function displayedScore(value) {
+  const matches = String(value ?? "").replaceAll(",", "").match(/\d+/g);
+  return matches?.length ? Number(matches[matches.length - 1]) : 0;
+}
+
 async function canvasStats(page) {
   return page.getByTestId("sketch-canvas").evaluate((canvas) => {
     const context = canvas.getContext("2d");
@@ -81,6 +86,9 @@ function watchPage(page, label, diagnostics) {
   page.on("pageerror", (error) => target.pageErrors.push(error.message));
   page.on("requestfailed", (request) => {
     if (/\/sketchfy\/audio\/(?:opening|game-[1-7])\.mp3$/.test(request.url()) && /ERR_ABORTED/i.test(request.failure()?.errorText ?? "")) {
+      return;
+    }
+    if (request.method() === "GET" && /\/rest\/v1\/sketchfy_messages\?/.test(request.url()) && /ERR_ABORTED/i.test(request.failure()?.errorText ?? "")) {
       return;
     }
     target.failedRequests.push(`${request.method()} ${request.url()} ${request.failure()?.errorText ?? "FAILED"}`);
@@ -357,6 +365,12 @@ export async function runPhaseABrowser(session, { onRoomJoined } = {}) {
       const local = await canvasStats(drawerPage);
       const remote = await canvasStats(guesserPage);
       assert(local.painted > 80 && remote.painted > 80, "Synced stroke missing");
+      for (const page of [drawerPage, guesserPage]) {
+        const viewportBox = await page.getByTestId("sketch-canvas-viewport").boundingBox();
+        const canvasBox = await page.getByTestId("sketch-canvas").boundingBox();
+        assert(viewportBox && canvasBox, "Canvas layout bounds unavailable");
+        assert(canvasBox.width >= viewportBox.width * 0.9 || canvasBox.height >= viewportBox.height * 0.9, "Canvas left excessive unused board space");
+      }
     });
     await step(20, "색상 변경 동기화", async () => {
       const redSwatch = drawerPage.locator('.color-swatch[data-color="#ef4444"]');
@@ -434,15 +448,15 @@ export async function runPhaseABrowser(session, { onRoomJoined } = {}) {
       const score = guesserPage.locator(`[data-testid="score-row"][data-player-name="${guesserUser.nickname}"] strong`);
       await score.waitFor();
       const deadline = Date.now() + 10_000;
-      while (Date.now() < deadline && Number((await score.textContent())?.replaceAll(",", "")) <= 0) {
+      while (Date.now() < deadline && displayedScore(await score.textContent()) <= 0) {
         await guesserPage.waitForTimeout(100);
       }
-      assert(Number((await score.textContent())?.replaceAll(",", "")) > 0, "Correct guess did not update the score");
+      assert(displayedScore(await score.textContent()) > 0, "Correct guess did not update the score");
     });
     await step(28, "점수 갱신", async () => {
       const row = guesserPage.locator(`[data-testid="score-row"][data-player-name="${guesserUser.nickname}"] strong`);
       await row.waitFor();
-      const score = Number((await row.textContent())?.replaceAll(",", ""));
+      const score = displayedScore(await row.textContent());
       assert(score > 0, "Guesser score was not updated");
     });
     await step(29, "정답 문자열 payload 비노출", async () => {

@@ -337,7 +337,7 @@ export const SketchCanvas = forwardRef<SketchCanvasHandle, SketchCanvasProps>(fu
           <button className="tool-button icon-tool" type="button" aria-label={toolLabels.clear} title={toolLabels.clear} onClick={clear}><Trash2 aria-hidden="true" /></button>
         </div>
       ) : null}
-      <div ref={viewportRef} data-testid="sketch-canvas-viewport" style={{ display: "flex", alignItems: "center", justifyContent: "center", minWidth: 0, minHeight: 0, overflow: "hidden" }}>
+      <div ref={viewportRef} data-testid="sketch-canvas-viewport" style={{ gridRow: 2, width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", minWidth: 0, minHeight: 0, overflow: "hidden" }}>
         <canvas
           ref={canvasRef}
           data-testid="sketch-canvas"
