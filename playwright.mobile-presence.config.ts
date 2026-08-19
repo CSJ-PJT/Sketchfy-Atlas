@@ -12,6 +12,7 @@ export default defineConfig({
   use: {
     baseURL: remoteBaseUrl ?? "http://127.0.0.1:4318/sketchfy",
     browserName: "chromium",
+    ignoreHTTPSErrors: Boolean(remoteBaseUrl),
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
