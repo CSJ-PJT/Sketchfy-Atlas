@@ -34,6 +34,7 @@ import {
 import { supabase } from "../../lib/supabase/client";
 import type { ChatMessage, CreateGuessResult, DrawerWordContext, GameMode, InitialQuizState, LocalizedLearningHint as LocalizedHint, PointerEventData, RoomMember, RoomProfile, RoomState, RoundState } from "../../types/domain";
 import { SketchCanvas, type SketchCanvasHandle } from "../canvas/SketchCanvas";
+import { getBotGuessScheduleKey } from "../../utils/botRound";
 import { canHostStartGame } from "../../utils/game";
 import type { AppLanguage } from "../../utils/language";
 import { LocalizedLearningHint } from "../../components/LocalizedLearningHint";
@@ -509,6 +510,15 @@ export function RoomPage() {
     && round.ended_at
     && new Date(round.ended_at).getTime() >= new Date(round.ends_at).getTime(),
   );
+  const botGuessScheduleKey = getBotGuessScheduleKey({
+    hasBot: members.some((member) => member.is_bot),
+    isHost,
+    roomId: room?.id,
+    roomStatus: room?.status,
+    roundId: round?.id,
+    roundStatus: round?.status,
+    userId: user?.id,
+  });
 
   useEffect(() => {
     if (!round || !timedOutRound || !round.ended_at) {
@@ -522,21 +532,20 @@ export function RoomPage() {
   }, [round?.ended_at, round?.id, timedOutRound]);
 
   useEffect(() => {
-    if (!room || !round || !user || !isHost || room.status !== "playing" || round.status !== "drawing" || !members.some((member) => member.is_bot)) {
-      return;
-    }
-    if (botGuessRoundRef.current === round.id) return;
-    botGuessRoundRef.current = round.id;
+    if (!botGuessScheduleKey) return;
+    const [roomId, roundId, userId] = JSON.parse(botGuessScheduleKey) as [string, string, string];
+    if (botGuessRoundRef.current === roundId) return;
+    botGuessRoundRef.current = roundId;
     const timer = window.setTimeout(() => {
-      void requestBotGuess(room.id, round.id).then((result) => {
+      void requestBotGuess(roomId, roundId).then((result) => {
         if (!result.error && result.data?.[0]?.did_guess) {
           void load();
-          void realtimeRef.current?.send({ event: "state_changed", userId: user.id });
+          void realtimeRef.current?.send({ event: "state_changed", userId });
         }
       });
     }, 5_700);
     return () => window.clearTimeout(timer);
-  }, [isHost, load, members, room, round, user]);
+  }, [botGuessScheduleKey, load]);
   const isKoreanMode = room?.game_mode === "korean_learning" || room?.game_mode === "korean_challenge";
   const hintStageBucket = room && round
     ? Math.min(3, Math.max(0, Math.floor((room.round_seconds - secondsLeft) / Math.max(room.round_seconds / 4, 1))))
