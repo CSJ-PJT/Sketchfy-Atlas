@@ -34,7 +34,7 @@ import {
 import { supabase } from "../../lib/supabase/client";
 import type { ChatMessage, CreateGuessResult, DrawerWordContext, GameMode, InitialQuizState, LocalizedLearningHint as LocalizedHint, PointerEventData, RoomMember, RoomProfile, RoomState, RoundState } from "../../types/domain";
 import { SketchCanvas, type SketchCanvasHandle } from "../canvas/SketchCanvas";
-import { getBotGuessScheduleKey } from "../../utils/botRound";
+import { getBotCorrectReaction, getBotGuessScheduleKey } from "../../utils/botRound";
 import { canHostStartGame } from "../../utils/game";
 import type { AppLanguage } from "../../utils/language";
 import { LocalizedLearningHint } from "../../components/LocalizedLearningHint";
@@ -538,14 +538,17 @@ export function RoomPage() {
     botGuessRoundRef.current = roundId;
     const timer = window.setTimeout(() => {
       void requestBotGuess(roomId, roundId).then((result) => {
-        if (!result.error && result.data?.[0]?.did_guess) {
+        const response = result.data?.[0];
+        if (!result.error && response?.did_guess) {
+          const reaction = getBotCorrectReaction(roundId, response);
+          if (reaction) showCorrectReaction(reaction);
           void load();
           void realtimeRef.current?.send({ event: "state_changed", userId });
         }
       });
     }, 5_700);
     return () => window.clearTimeout(timer);
-  }, [botGuessScheduleKey, load]);
+  }, [botGuessScheduleKey, load, showCorrectReaction]);
   const isKoreanMode = room?.game_mode === "korean_learning" || room?.game_mode === "korean_challenge";
   const hintStageBucket = room && round
     ? Math.min(3, Math.max(0, Math.floor((room.round_seconds - secondsLeft) / Math.max(room.round_seconds / 4, 1))))

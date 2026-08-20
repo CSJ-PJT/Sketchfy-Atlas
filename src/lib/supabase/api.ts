@@ -259,7 +259,7 @@ export function requestBotGuess(roomId: string, roundId: string) {
   return supabase.rpc("sketchfy_request_bot_guess", {
     p_room_id: roomId,
     p_round_id: roundId,
-  }) as ApiResult<Array<{ did_guess: boolean; bot_user_id: string | null; score_delta: number }>>;
+  }) as ApiResult<Array<{ did_guess: boolean; bot_user_id: string | null; score_delta: number; answer: string | null }>>;
 }
 
 export function startGame(roomId: string) {
